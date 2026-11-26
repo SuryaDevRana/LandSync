@@ -101,6 +101,7 @@ if all(os.getenv(key) for key in ("POSTGRES_DB", "POSTGRES_USER", "POSTGRES_PASS
             "HOST": os.getenv("POSTGRES_HOST", "127.0.0.1"),
             "PORT": os.getenv("POSTGRES_PORT", "5432"),
             "CONN_MAX_AGE": 60,
+            "OPTIONS": {"sslmode": os.getenv("POSTGRES_SSLMODE", "require")},
         }
     }
 else:
