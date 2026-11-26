@@ -1,0 +1,1 @@
+<div class="stage-readiness {% if missing %}stage-blocked{% else %}stage-ready{% endif %}">{% if missing %}<strong>Missing documents block progression</strong><p>{{ missing|join:', ' }}</p>{% else %}<strong>Document prerequisite complete</strong><p>Human approval is still required to advance.</p>{% endif %}</div>

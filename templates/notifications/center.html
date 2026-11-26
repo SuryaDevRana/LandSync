@@ -1,0 +1,58 @@
+{% extends 'layouts/base.html' %}
+{% block title %}Alert Center · LANDSYNC{% endblock %}
+
+{% block content %}
+<div class="alert-page">
+  <section class="page-heading alert-page-heading">
+    <div>
+      <p class="eyebrow">Operations / notifications</p>
+      <h1>Alert Center</h1>
+      <p>One clear inbox for deadlines, decisions, and operational signals.</p>
+    </div>
+    <div class="alert-heading-actions">
+      <a class="secondary-button" href="{% url 'notifications:center' %}?unread=1">Review unread</a>
+      <form method="post" action="{% url 'notifications:mark_all_read' %}" hx-post="{% url 'notifications:mark_all_read' %}" hx-target="#unread-status">
+        {% csrf_token %}
+        <button class="primary-button" {% if not unread_count %}disabled{% endif %}>Mark all read</button>
+      </form>
+    </div>
+  </section>
+
+  <section class="alert-summary-grid" aria-label="Alert summary">
+    <article class="alert-summary-card">
+      <span class="alert-summary-icon alert-summary-icon-unread">!</span>
+      <div><small>Unread alerts</small><strong>{{ unread_count }}</strong><p>Waiting for your review</p></div>
+    </article>
+    <article class="alert-summary-card">
+      <span class="alert-summary-icon alert-summary-icon-total">{% include 'components/icon.html' with icon='bell' %}</span>
+      <div><small>All notifications</small><strong>{{ total_count }}</strong><p>In your operational inbox</p></div>
+    </article>
+  </section>
+
+  <section class="panel alert-center-panel">
+    <header class="alert-list-heading">
+      <div><p class="eyebrow">Your inbox</p><h2>Recent notifications</h2></div>
+      <span class="alert-total-pill">{{ shown_count }} shown</span>
+    </header>
+    <div class="alert-center-summary">
+      <span id="unread-status">{{ unread_count }} unread alert{{ unread_count|pluralize }}</span>
+      <nav class="alert-filters" aria-label="Filter alerts">
+        <a class="{% if not unread_only %}is-selected{% endif %}" href="{% url 'notifications:center' %}">All alerts</a>
+        <a class="{% if unread_only %}is-selected{% endif %}" href="{% url 'notifications:center' %}?unread=1">Unread only</a>
+      </nav>
+    </div>
+    <div class="alert-center-list">
+      {% for alert in alerts %}
+        {% include 'notifications/partials/alert_row.html' %}
+      {% empty %}
+        <div class="alert-empty">
+          <span class="alert-empty-icon">{% include 'components/icon.html' with icon='bell' %}</span>
+          <strong>{% if unread_only %}You are all caught up{% else %}Your inbox is clear{% endif %}</strong>
+          <p>{% if unread_only %}There are no unread alerts right now.{% else %}New deadlines and operational signals will appear here.{% endif %}</p>
+          {% if unread_only %}<a href="{% url 'notifications:center' %}">View all alerts</a>{% endif %}
+        </div>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+{% endblock %}

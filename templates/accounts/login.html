@@ -1,0 +1,38 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f5f4ef">
+  <title>Sign in · LANDSYNC</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'css/landsync.css' %}?v=20261125-1">
+  <script defer src="https://unpkg.com/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</head>
+<body class="auth-body">
+  <main class="auth-shell">
+    <section class="auth-visual">
+      <a class="auth-brand" href="{% url 'dashboard:home' %}"><span class="logo-mark"><span></span><span></span><span></span></span><span><strong>LANDSYNC</strong><small>National Land Intelligence Platform</small></span></a>
+      <div class="auth-copy"><p class="eyebrow">National command center</p><h1>Land acquisition intelligence, governed end to end.</h1><p>Securely connect people, parcels, approvals, and time-critical decisions.</p></div>
+      <div class="auth-grid-art"><span></span><span></span><span></span><span></span><i></i><i></i></div>
+    </section>
+    <section class="auth-form-side">
+      <form method="post" class="auth-card" x-data="{show:false, busy:false}" @submit="busy=true">
+        {% csrf_token %}
+        <p class="eyebrow">Secure sign in</p><h2>Welcome back</h2><p class="auth-intro">Use your authorized LANDSYNC account to continue.</p>
+        {% if form.non_field_errors %}<div class="form-errors">{{ form.non_field_errors }}</div>{% endif %}
+        <label for="id_username">Username</label><input id="id_username" name="username" autocomplete="username" required autofocus value="{{ form.username.value|default:'' }}">
+        <label for="id_password">Password</label><div class="password-wrap"><input id="id_password" name="password" :type="show ? 'text' : 'password'" autocomplete="current-password" required><button type="button" @click="show=!show" x-text="show ? 'Hide' : 'Show'"></button></div>
+        <input type="hidden" name="next" value="{{ next }}">
+        <div class="auth-options"><span>Secure, role-based access</span><a href="{% url 'accounts:password_reset' %}">Forgot password?</a></div>
+        <button class="auth-submit" type="submit" :disabled="busy"><span x-show="!busy">Sign in securely</span><span x-show="busy" x-cloak>Signing in…</span></button>
+        <p class="auth-footer">New to LANDSYNC? <a href="{% url 'accounts:register' %}">Create an account</a></p>
+        <p class="auth-footer"><a href="{% url 'dashboard:home' %}">← Back to LANDSYNC home</a></p>
+      </form>
+    </section>
+  </main>
+</body>
+</html>

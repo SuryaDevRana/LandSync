@@ -1,0 +1,81 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f4ef">
+  <title>LANDSYNC · Land intelligence, in one place</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'css/landsync.css' %}?v=20261125-1">
+</head>
+<body class="home-body">
+  <header class="home-nav">
+    <a class="home-brand" href="{% url 'dashboard:home' %}" aria-label="LANDSYNC home">
+      <span class="logo-mark"><span></span><span></span><span></span></span>
+      <span><strong>LANDSYNC</strong><small>LAND INTELLIGENCE PLATFORM</small></span>
+    </a>
+    <nav aria-label="Main navigation">
+      <a href="#platform">Platform</a>
+      <a href="#workflow">How it works</a>
+    </nav>
+    <div class="home-nav-actions">
+      <a class="home-login" href="{% url 'accounts:login' %}">Sign in</a>
+      <a class="home-register" href="{% url 'accounts:register' %}">Create account <span aria-hidden="true">→</span></a>
+    </div>
+  </header>
+
+  <main>
+    <section class="home-hero">
+      <div class="home-copy">
+        <span class="home-kicker"><i></i> A clearer view of every land program</span>
+        <h1>From parcel to progress.<br><em>All in one place.</em></h1>
+        <p>Bring projects, parcels, ownership checks, approvals, and deadlines into one secure operational workspace.</p>
+        <div class="home-cta">
+          <a class="home-register home-register-large" href="{% url 'accounts:register' %}">Get started <span aria-hidden="true">→</span></a>
+          <a class="home-secondary" href="{% url 'accounts:login' %}">I already have an account</a>
+        </div>
+        <div class="home-trust"><span class="trust-avatar">LS</span><span><strong>Built for accountable operations</strong><small>Access is role-based and geography-aware.</small></span></div>
+      </div>
+
+      <div class="preview-wrap" aria-label="Illustrative LANDSYNC dashboard preview">
+        <div class="preview-glow"></div>
+        <div class="preview-window">
+          <div class="preview-topbar"><div class="preview-brand"><i></i> LANDSYNC <span>/ OVERVIEW</span></div><div class="preview-user">A</div></div>
+          <div class="preview-content">
+            <div class="preview-heading"><div><small>PORTFOLIO OVERVIEW</small><strong>Good morning, team</strong></div><span class="preview-date">DEMO PREVIEW</span></div>
+            <div class="preview-kpis">
+              <article><span>ACTIVE PROJECTS</span><strong>24</strong><i class="trend-up">↑ 8.2%</i></article>
+              <article><span>LAND PARCELS</span><strong>1,280</strong><i>Across 6 regions</i></article>
+              <article><span>NEEDS REVIEW</span><strong>18</strong><i class="trend-warn">Requires attention</i></article>
+            </div>
+            <div class="preview-lower">
+              <div class="preview-map"><div class="map-grid"></div><span class="map-label">PROJECT COVERAGE</span><i class="map-point point-one"></i><i class="map-point point-two"></i><i class="map-point point-three"></i><i class="map-point point-four"></i><span class="map-region">INDIA · SAMPLE VIEW</span></div>
+              <div class="preview-activity"><span class="map-label">RECENT ACTIVITY</span><div><i class="activity-dot activity-green"></i><span><b>Ownership check complete</b><small>Project LS-024 · 12 min ago</small></span></div><div><i class="activity-dot activity-blue"></i><span><b>Survey submitted</b><small>Project LS-018 · 1 hr ago</small></span></div><div><i class="activity-dot activity-amber"></i><span><b>Approval due soon</b><small>Project LS-011 · Today</small></span></div></div>
+            </div>
+            <div class="preview-disclaimer">Illustrative interface · fictional sample figures</div>
+          </div>
+        </div>
+        <div class="floating-note"><span class="floating-check">✓</span><span><strong>One shared picture</strong><small>Work stays visible and traceable</small></span></div>
+      </div>
+    </section>
+
+    <section class="home-features" id="platform">
+      <div class="home-section-heading"><span class="home-kicker"><i></i> Designed around your workflow</span><h2>Less chasing. More clarity.</h2><p>A joined-up view helps teams spot what needs action and keep decisions moving.</p></div>
+      <div class="feature-grid">
+        <article class="feature-card"><span class="feature-icon feature-teal">⌖</span><h3>Project command</h3><p>Track delivery status, progress, and risk across your land portfolio.</p></article>
+        <article class="feature-card"><span class="feature-icon feature-blue">◇</span><h3>Parcel intelligence</h3><p>Connect mapped parcels with survey, ownership, and verification work.</p></article>
+        <article class="feature-card"><span class="feature-icon feature-amber">✓</span><h3>Governed workflows</h3><p>Keep approvals, documents, responsibilities, and deadlines accountable.</p></article>
+      </div>
+    </section>
+
+    <section class="home-bottom-cta" id="workflow">
+      <div><span class="home-kicker"><i></i> Start with a secure account</span><h2>Your next step starts here.</h2><p>Register to enter the workspace. An administrator assigns operational role and geographic access.</p></div>
+      <a class="home-register home-register-large" href="{% url 'accounts:register' %}">Create your account <span aria-hidden="true">→</span></a>
+    </section>
+  </main>
+  <footer class="home-footer"><span>LANDSYNC</span><span>Secure workspace for land program operations</span><a href="{% url 'accounts:login' %}">Sign in</a></footer>
+</body>
+</html>

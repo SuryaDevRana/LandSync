@@ -1,0 +1,6 @@
+{% extends 'layouts/base.html' %}
+{% block title %}{{ title }} · LANDSYNC{% endblock %}
+{% block content %}
+<section class="page-heading"><div><p class="eyebrow">Record intelligence</p><h1>{{ title }}</h1><p>{{ subtitle }}</p></div>{% if edit_url %}<a href="{% url edit_url object.pk %}" class="primary-button">Edit record</a>{% endif %}</section>
+<section class="detail-grid"><article class="panel detail-panel"><header class="panel-header"><div><p class="eyebrow">Record overview</p><h2>Core details</h2></div></header><dl class="detail-list">{% for label, value in details %}<div><dt>{{ label }}</dt><dd>{{ value }}</dd></div>{% endfor %}</dl></article><aside class="panel detail-panel"><header class="panel-header"><div><p class="eyebrow">Context</p><h2>Supporting information</h2></div></header><div class="detail-sections">{% for heading, content in sections %}<article><strong>{{ heading }}</strong><p>{{ content }}</p></article>{% endfor %}</div></aside></section>
+{% endblock %}

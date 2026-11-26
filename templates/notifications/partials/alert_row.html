@@ -1,0 +1,23 @@
+<article class="alert-center-row {% if alert.is_read %}is-read{% endif %}" id="alert-{{ alert.pk }}">
+  <span class="alert-priority priority-{{ alert.priority }}" aria-hidden="true"></span>
+  <div class="alert-row-content">
+    <div class="alert-row-title">
+      <strong>{{ alert.title }}</strong>
+      <span class="badge badge-{{ alert.priority }}">{{ alert.get_priority_display }}</span>
+    </div>
+    <p>{{ alert.description|default:alert.get_category_display }}</p>
+    <div class="alert-row-meta">
+      <span>{{ alert.get_category_display }}</span>
+      {% if alert.project %}<span>{{ alert.project.project_id }}</span>{% endif %}
+      <time datetime="{{ alert.created_at|date:'c' }}">{{ alert.created_at|timesince }} ago</time>
+    </div>
+  </div>
+  {% if not alert.is_read %}
+  <form method="post" action="{% url 'notifications:mark_read' alert.pk %}" hx-post="{% url 'notifications:mark_read' alert.pk %}" hx-target="#alert-{{ alert.pk }}" hx-swap="outerHTML">
+    {% csrf_token %}
+    <button class="secondary-button alert-read-button">Mark read</button>
+  </form>
+  {% else %}
+  <span class="alert-read-status">Read</span>
+  {% endif %}
+</article>

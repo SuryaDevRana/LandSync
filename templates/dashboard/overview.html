@@ -1,0 +1,123 @@
+{% extends 'layouts/base.html' %}
+{% load humanize %}
+
+{% block title %}Overview · LANDSYNC{% endblock %}
+
+{% block content %}
+<div class="dashboard-shell">
+  <section class="dashboard-hero">
+    <div>
+      <div class="flex flex-wrap items-center gap-2"><span class="eyebrow">National command workspace</span><span class="live-pill"><span></span>Database connected</span></div>
+      <h1>Land intelligence, <span>in full view.</span></h1>
+      <p>Monitor portfolio health, acquisition momentum, and time-critical work from one governed command center.</p>
+    </div>
+    <div class="hero-meta">
+      <div class="hero-date"><span class="hero-date-dot"></span><span>{% now "D, d M Y · H:i" %}</span></div>
+      <div class="hero-actions">
+        <a class="hero-action hero-action-secondary" href="{% url 'analytics:risk_report' 'pdf' %}">Export risk report</a>
+        <a class="hero-action hero-action-primary" href="{% url 'projects:create' %}">{% include 'components/icon.html' with icon='plus' %}<span>New project</span></a>
+      </div>
+    </div>
+  </section>
+
+  <section class="portfolio-health" aria-label="Portfolio health summary">
+    <div class="health-score">
+      <span class="health-score-ring" style="--health: {{ portfolio_health }}"><strong>{{ portfolio_health }}%</strong></span>
+      <div><span>Portfolio health</span><strong>{% if portfolio_health >= 85 %}Stable{% elif portfolio_health >= 65 %}Monitor{% else %}Needs attention{% endif %}</strong></div>
+    </div>
+    <div class="health-divider"></div>
+    <div class="health-stat"><span>Verified coverage</span><strong>{{ verification_rate }}%</strong><small>{{ total_area|intcomma }} ha registered</small></div>
+    <div class="health-divider"></div>
+    <div class="health-stat"><span>Overdue workload</span><strong>{{ overdue_rate }}%</strong><small>{{ overdue_cases }} open overdue</small></div>
+    <div class="health-divider"></div>
+    <div class="health-stat"><span>Risk exposure</span><strong>{{ critical_projects|add:high_risk_projects }}</strong><small>{{ critical_projects }} critical · {{ high_risk_projects }} high</small></div>
+  </section>
+
+  <section class="metric-grid" aria-label="Portfolio metrics">
+    {% for metric in metrics %}
+    <article class="metric-card metric-{{ metric.tone }} skeleton-ready">
+      <div class="metric-card-top"><span class="metric-icon">{% include 'components/icon.html' with icon=metric.icon %}</span><span class="metric-live">LIVE</span></div>
+      <p>{{ metric.label }}</p>
+      <div class="metric-value">{{ metric.value|intcomma }}{% if metric.suffix %}<small>{{ metric.suffix }}</small>{% endif %}</div>
+      <div class="metric-foot"><span class="metric-pulse"></span><span>{{ metric.detail }}</span></div>
+    </article>
+    {% endfor %}
+  </section>
+
+  <section class="dashboard-grid-main mt-6">
+    <article class="panel map-panel">
+      <header class="panel-header">
+        <div><p class="eyebrow">Geospatial preview</p><h2>GeoPulse map</h2></div>
+        <div class="map-panel-tools"><span class="demo-pill">Fictional demo data only</span><span class="map-legend-item"><i class="legend-dot green"></i>Completed</span><span class="map-legend-item"><i class="legend-dot blue"></i>In progress</span></div>
+      </header>
+      <div class="map-frame">
+        <div id="landsync-map" aria-label="Map of fictional LANDSYNC demo parcels"></div>
+        {% if not map_points %}
+        <div class="map-empty"><span class="map-empty-icon">{% include 'components/icon.html' with icon='map' %}</span><strong>No fictional demo parcels mapped</strong><p>Run the included seed command to explore the map with clearly identified fictional sample records.</p></div>
+        {% endif %}
+        <div class="map-attribution-note">Fictional demo marker locations only</div>
+      </div>
+      <footer class="panel-footer"><span><i class="status-dot"></i> {{ map_points|length }} mapped demo parcel{{ map_points|length|pluralize }}</span><span>GIS filtering and full parcel panels arrive in the GeoPulse phase.</span></footer>
+    </article>
+
+    <aside class="panel signal-panel">
+      <header class="panel-header"><div><p class="eyebrow">Signal desk</p><h2>Priority attention</h2></div><button type="button" class="text-link" @click="notificationOpen = true">View alerts <span>→</span></button></header>
+      <div class="signal-summary">
+        <div class="signal-score"><span class="signal-ring"><strong>{{ critical_projects }}</strong><small>critical</small></span><div><strong>Risk posture</strong><p>{{ high_risk_projects }} high-risk project{{ high_risk_projects|pluralize }} need active monitoring.</p></div></div>
+      </div>
+      <div class="signal-list">
+        {% for alert in alerts|slice:':3' %}
+          <article class="signal-item"><span class="signal-dot priority-{{ alert.priority }}"></span><div><div class="signal-title"><strong>{{ alert.title }}</strong><span class="badge badge-{{ alert.priority }}">{{ alert.get_priority_display }}</span></div><p>{% if alert.project %}{{ alert.project.project_id }} · {% endif %}{{ alert.get_category_display }}</p></div></article>
+        {% empty %}
+          <div class="compact-empty"><span>{% include 'components/icon.html' with icon='bell' %}</span><p>No active alerts. System-generated signals will be surfaced here.</p></div>
+        {% endfor %}
+      </div>
+      <div class="signal-footer"><span class="priority-count"><i class="priority-high"></i>{{ unread_alerts }} unread signal{{ unread_alerts|pluralize }}</span><span>Live data</span></div>
+    </aside>
+  </section>
+
+  <section class="dashboard-grid-charts mt-6">
+    <article class="panel chart-panel">
+      <header class="panel-header"><div><p class="eyebrow">Portfolio velocity</p><h2>Project intake trend</h2></div><span class="panel-period">Last six months</span></header>
+      <div class="chart-wrap"><canvas id="project-trend-chart" aria-label="Project intake over the last six months" role="img"></canvas></div>
+      <footer class="chart-caption">Counts reflect project records created in the platform by month.</footer>
+    </article>
+    <article class="panel chart-panel status-chart-panel">
+      <header class="panel-header"><div><p class="eyebrow">Delivery state</p><h2>Project status mix</h2></div><span class="panel-period">Current</span></header>
+      <div class="status-chart-wrap"><canvas id="project-status-chart" aria-label="Current project status distribution" role="img"></canvas><div class="chart-center-label"><strong>{{ project_count }}</strong><span>projects</span></div></div>
+      <div class="status-key"><span><i class="legend-dot blue"></i>In progress</span><span><i class="legend-dot mint"></i>Completed</span><span><i class="legend-dot amber"></i>On hold</span></div>
+    </article>
+  </section>
+
+  <section class="dashboard-grid-work mt-6">
+    <article class="panel work-panel">
+      <header class="panel-header"><div><p class="eyebrow">Operational feed</p><h2>Recently updated work</h2></div><span class="panel-period">Database activity</span></header>
+      <div class="work-list">
+        {% for task in recently_updated %}
+        <article class="work-row"><span class="work-icon work-{{ task.task_type }}">{% include 'components/icon.html' with icon='workflow' %}</span><div class="min-w-0 flex-1"><strong>{{ task.title }}</strong><p>{{ task.project.project_id }} · {{ task.project.name }}</p></div><div class="work-row-meta"><span class="badge status-{{ task.status }}">{{ task.get_status_display }}</span><small>{{ task.updated_at|timesince }} ago</small></div></article>
+        {% empty %}
+        <div class="empty-work"><span>{% include 'components/icon.html' with icon='activity' %}</span><div><strong>No activity to show yet</strong><p>Newly created or updated workflow tasks will become a transparent operational feed.</p></div></div>
+        {% endfor %}
+      </div>
+    </article>
+    <article class="panel work-panel deadline-panel">
+      <header class="panel-header"><div><p class="eyebrow">Time-sensitive</p><h2>Upcoming deadlines</h2></div><span class="panel-period">Open tasks</span></header>
+      <div class="work-list">
+        {% for task in upcoming_tasks %}
+        <article class="deadline-row"><div class="deadline-date"><strong>{{ task.due_date|date:'d' }}</strong><span>{{ task.due_date|date:'M' }}</span></div><div class="min-w-0 flex-1"><strong>{{ task.title }}</strong><p>{{ task.project.project_id }} · {{ task.get_priority_display }} priority</p></div><span class="deadline-status status-{{ task.status }}">{{ task.get_status_display }}</span></article>
+        {% empty %}
+        <div class="empty-work"><span>{% include 'components/icon.html' with icon='clock-alert' %}</span><div><strong>No future deadlines</strong><p>Scheduled workflow tasks will appear here once acquisition operations are configured.</p></div></div>
+        {% endfor %}
+      </div>
+    </article>
+  </section>
+
+  <section class="foundation-note mt-6" id="upcoming-phases">
+    <span class="foundation-note-icon">{% include 'components/icon.html' with icon='shield-check' %}</span><div><strong>One workspace for land operations</strong><p>Use the navigation to manage projects and parcels, follow assigned work, review approvals, and keep up with alerts. What you can see depends on your role and geographic access.</p></div>
+  </section>
+</div>
+
+{{ acquisition_trend|json_script:'project-trend-data' }}
+{{ status_chart|json_script:'project-status-data' }}
+{{ map_points|json_script:'map-points-data' }}
+{% endblock %}

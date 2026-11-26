@@ -1,0 +1,45 @@
+{% extends 'layouts/base.html' %}
+{% block title %}GeoPulse Map · LANDSYNC{% endblock %}
+{% block content %}
+<section class="page-heading">
+  <div>
+    <p class="eyebrow">Geospatial intelligence</p>
+    <h1>GeoPulse Map</h1>
+    <p>Explore accessible parcels on an OpenStreetMap basemap. Parcel markers refresh automatically every 15 seconds.</p>
+  </div>
+</section>
+<section class="panel map-workspace">
+  <form method="get" class="map-filter-bar">
+    <select name="project" aria-label="Filter map by project">
+      <option value="">All visible projects</option>
+      {% for project in projects %}
+      <option value="{{ project.project_id }}" {% if request.GET.project == project.project_id|stringformat:"s" %}selected{% endif %}>{{ project.project__name }}</option>
+      {% endfor %}
+    </select>
+    <select name="status" aria-label="Filter map by acquisition status">
+      <option value="">All acquisition statuses</option>
+      {% for value,label in statuses %}
+      <option value="{{ value }}" {% if request.GET.status == value %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+    <button class="secondary-button" type="submit">Apply filters</button>
+  </form>
+  <div class="map-live-bar">
+    <span id="map-live-status" data-state="loading" role="status" aria-live="polite">Connecting to parcel data…</span>
+    <time id="map-last-updated" aria-live="off"></time>
+  </div>
+  <div class="geopulse-map-frame">
+    <div id="landsync-map" class="full-map" data-refresh-url="{% url 'parcels:map_data' %}" aria-label="Interactive map of accessible land parcels"></div>
+    <div class="map-legend" aria-label="Parcel acquisition status legend">
+      <strong>Parcel status</strong>
+      <span><i class="map-legend-dot completed"></i>Completed</span>
+      <span><i class="map-legend-dot in-progress"></i>In progress</span>
+      <span><i class="map-legend-dot pending"></i>Pending / not started</span>
+      <span><i class="map-legend-dot delayed"></i>Delayed</span>
+    </div>
+    <div class="map-attribution-note">Markers reflect accessible records; sample records are fictional demo data.</div>
+  </div>
+  <p id="map-empty-note" class="map-empty-note" {% if points %}hidden{% endif %}>There are no parcel coordinates in your current access scope yet.</p>
+</section>
+{{ points|json_script:'map-points-data' }}
+{% endblock %}

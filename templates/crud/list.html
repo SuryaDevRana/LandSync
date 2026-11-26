@@ -1,0 +1,27 @@
+{% extends 'layouts/base.html' %}
+{% block title %}{{ title }} · LANDSYNC{% endblock %}
+{% block content %}
+<section class="page-heading"><div><p class="eyebrow">Operations</p><h1>{{ title }}</h1><p>{{ subtitle }}</p></div>{% if create_url %}<a href="{% url create_url %}" class="primary-button"><span>+</span> Create {{ entity_name|default:'record' }}</a>{% endif %}</section>
+<section class="panel data-panel">
+  <form method="get" class="table-toolbar">
+    <label class="table-search"><span aria-hidden="true">⌕</span><input type="search" name="q" value="{{ search }}" placeholder="Search {{ title|lower }}" aria-label="Search {{ title|lower }}"></label>
+    {% if filter_choices %}
+      <select name="{% if entity_name == 'parcel' %}acquisition_status{% elif entity_name == 'landowner' %}verification_status{% else %}status{% endif %}" aria-label="Filter {{ title|lower }} by status">
+        <option value="">All statuses</option>
+        {% for value, label in filter_choices %}<option value="{{ value }}" {% if active_filter == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+    {% endif %}
+    <button class="secondary-button" type="submit">Apply filters</button>
+    {% if search or active_filter %}<a class="table-clear-link" href="?">Clear filters</a>{% endif %}
+    <span class="table-result-count" aria-live="polite">{{ objects.paginator.count }} result{{ objects.paginator.count|pluralize }}</span>
+  </form>
+  <div class="responsive-table"><table><thead><tr><th>Record</th><th>Context</th><th>Status</th><th>Updated</th><th></th></tr></thead><tbody>{% for object in objects %}<tr><td><strong>{% if entity_name == 'project' %}{{ object.name }}{% elif entity_name == 'landowner' %}{{ object.full_name }}{% elif entity_name == 'parcel' %}{{ object.parcel_id }}{% elif entity_name == 'case' %}{{ object.case_id }}{% elif entity_name == 'compensation' %}{{ object.compensation_id }}{% else %}{{ object }}{% endif %}</strong><small>{% if entity_name == 'project' %}{{ object.project_id }}{% elif entity_name == 'landowner' %}{{ object.landowner_id }}{% elif entity_name == 'parcel' %}{{ object.survey_number }}{% elif entity_name == 'case' %}{{ object.project.project_id }} · {{ object.parcel.parcel_id }}{% elif entity_name == 'compensation' %}{{ object.acquisition_case.case_id }}{% endif %}</small></td><td>{% if entity_name == 'project' %}{{ object.district }}, {{ object.state }}{% elif entity_name == 'landowner' %}{{ object.district }}, {{ object.state }}{% elif entity_name == 'parcel' %}{{ object.project.name }}{% elif entity_name == 'case' %}{{ object.get_current_stage_display }}{% elif entity_name == 'compensation' %}{{ object.landowner.full_name }}{% endif %}</td><td><span class="badge {% if entity_name == 'project' %}badge-{{ object.status }}{% elif entity_name == 'landowner' %}badge-{{ object.verification_status }}{% elif entity_name == 'parcel' %}badge-{{ object.acquisition_status }}{% elif entity_name == 'case' %}badge-{{ object.status }}{% else %}badge-{{ object.approval_status }}{% endif %}">{% if entity_name == 'project' %}{{ object.get_status_display }}{% elif entity_name == 'landowner' %}{{ object.get_verification_status_display }}{% elif entity_name == 'parcel' %}{{ object.get_acquisition_status_display }}{% elif entity_name == 'case' %}{{ object.get_status_display }}{% else %}{{ object.get_approval_status_display }}{% endif %}</span></td><td><small>{% if object.updated_at %}{{ object.updated_at|timesince }} ago{% else %}{{ object.created_at|timesince }} ago{% endif %}</small></td><td class="table-action">{% if entity_name == 'project' %}<a href="{% url 'projects:detail' object.pk %}">View</a>{% elif entity_name == 'landowner' %}<a href="{% url 'landowners:detail' object.pk %}">View</a>{% elif entity_name == 'parcel' %}<a href="{% url 'parcels:detail' object.pk %}">View</a>{% elif entity_name == 'case' %}<a href="{% url 'acquisition:detail' object.pk %}">View</a>{% elif entity_name == 'compensation' %}<a href="{% url 'compensation:detail' object.pk %}">View</a>{% endif %}</td></tr>{% empty %}<tr><td colspan="5"><div class="table-empty"><strong>No {{ title|lower }} found</strong><p>Adjust the filters or add the first governed record.</p></div></td></tr>{% endfor %}</tbody></table></div>
+  {% if objects.has_other_pages %}
+    <nav class="pagination" aria-label="Pagination">
+      {% if objects.has_previous %}<a href="?page={{ objects.previous_page_number }}{% if search %}&amp;q={{ search|urlencode }}{% endif %}{% if active_filter %}&amp;{% if entity_name == 'parcel' %}acquisition_status{% elif entity_name == 'landowner' %}verification_status{% else %}status{% endif %}={{ active_filter|urlencode }}{% endif %}">Previous</a>{% else %}<span></span>{% endif %}
+      <span>Page {{ objects.number }} of {{ objects.paginator.num_pages }}</span>
+      {% if objects.has_next %}<a href="?page={{ objects.next_page_number }}{% if search %}&amp;q={{ search|urlencode }}{% endif %}{% if active_filter %}&amp;{% if entity_name == 'parcel' %}acquisition_status{% elif entity_name == 'landowner' %}verification_status{% else %}status{% endif %}={{ active_filter|urlencode }}{% endif %}">Next</a>{% else %}<span></span>{% endif %}
+    </nav>
+  {% endif %}
+</section>
+{% endblock %}

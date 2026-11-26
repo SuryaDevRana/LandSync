@@ -1,0 +1,6 @@
+{% extends 'layouts/base.html' %}
+{% block title %}{{ title }} · LANDSYNC{% endblock %}
+{% block content %}
+<section class="page-heading"><div><p class="eyebrow">Governed operation</p><h1>{{ title }}</h1><p>{{ subtitle }}</p></div></section>
+<section class="panel form-panel"><form method="post" enctype="multipart/form-data" class="landsync-form">{% csrf_token %}{% if form.non_field_errors %}<div class="form-errors">{{ form.non_field_errors }}</div>{% endif %}<div class="form-grid">{% for field in form %}<div class="form-field {% if field.name == 'description' or field.name == 'remarks' or field.name == 'address' or field.name == 'calculation_breakdown' %}form-field-wide{% endif %}"><label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %}<span>*</span>{% endif %}</label>{{ field }}{% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}{% for error in field.errors %}<em>{{ error }}</em>{% endfor %}</div>{% endfor %}</div><div class="form-actions"><a class="secondary-button" href="{% if cancel_args %}{% url cancel_url cancel_args.0 %}{% else %}{% url cancel_url %}{% endif %}">Cancel</a><button class="primary-button" type="submit">Save record</button></div></form></section>
+{% endblock %}

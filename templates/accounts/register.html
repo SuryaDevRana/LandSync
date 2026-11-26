@@ -1,0 +1,50 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f4ef">
+  <title>Create account · LANDSYNC</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'css/landsync.css' %}?v=20261125-1">
+</head>
+<body class="auth-body">
+  <main class="auth-shell">
+    <section class="auth-visual">
+      <a class="auth-brand" href="{% url 'dashboard:home' %}"><span class="logo-mark"><span></span><span></span><span></span></span><span><strong>LANDSYNC</strong><small>National Land Intelligence Platform</small></span></a>
+      <div class="auth-copy">
+        <p class="eyebrow">One connected workspace</p>
+        <h1>Better visibility.<br>More accountable progress.</h1>
+        <p>Create your account to enter the LANDSYNC workspace. Your operational access is assigned by your administrator.</p>
+        <div class="register-assurance"><span>✓</span><div><strong>Secure by design</strong><small>Self-registration never grants privileged roles or access to land records.</small></div></div>
+      </div>
+      <div class="auth-grid-art"><span></span><span></span><span></span><span></span><i></i><i></i></div>
+    </section>
+    <section class="auth-form-side">
+      <form method="post" class="auth-card register-card">
+        {% csrf_token %}
+        <p class="eyebrow">Create your account</p>
+        <h2>Join LANDSYNC</h2>
+        <p class="auth-intro">Set up your login details. All fields are required.</p>
+        {% if form.non_field_errors %}<div class="form-errors">{{ form.non_field_errors }}</div>{% endif %}
+        <div class="register-fields">
+          {% for field in form %}
+          <div class="register-field {% if field.name == 'password1' or field.name == 'password2' %}register-field-wide{% endif %}">
+            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+            {% if field.help_text %}<small class="register-help">{{ field.help_text|safe }}</small>{% endif %}
+            {% for error in field.errors %}<small class="register-error">{{ error }}</small>{% endfor %}
+          </div>
+          {% endfor %}
+        </div>
+        <button class="auth-submit" type="submit">Create secure account</button>
+        <p class="auth-footer">Already registered? <a href="{% url 'accounts:login' %}">Sign in</a></p>
+        <p class="auth-footer"><a href="{% url 'dashboard:home' %}">← Back to LANDSYNC</a></p>
+      </form>
+    </section>
+  </main>
+</body>
+</html>

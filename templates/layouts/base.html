@@ -1,0 +1,130 @@
+{% load static %}
+<!doctype html>
+<html lang="en" class="h-full" x-data="landSyncShell()" x-init="init()" :class="{ 'dark': darkMode }">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#F5F4EF">
+  <title>{% block title %}LANDSYNC · National Land Intelligence Platform{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <link rel="stylesheet" href="{% static 'css/landsync.css' %}?v=20261126-1">
+  <script>
+    tailwind = { config: { darkMode: 'class', theme: { extend: { fontFamily: { sans: ['Manrope', 'sans-serif'] }, colors: { ink: '#0B1220', mint: '#20D3B0', sky: '#60A5FA' } } } } };
+  </script>
+  <script src="https://cdn.tailwindcss.com?plugins=forms"></script>
+  <script defer src="https://unpkg.com/htmx.org@1.9.12"></script>
+  <script defer src="{% static 'js/landsync.js' %}?v=20261126-1"></script>
+  <script defer src="https://unpkg.com/alpinejs@3.14.1/dist/cdn.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  {% block extra_head %}{% endblock %}
+</head>
+<body class="min-h-full bg-slate-100 font-sans text-slate-800 antialiased dark:bg-slate-950 dark:text-slate-100" @keydown.window.meta.k.prevent="openCommand()" @keydown.window.ctrl.k.prevent="openCommand()" @keydown.window.escape="closeOverlays()">
+  <div class="min-h-screen lg:flex">
+    <div class="fixed inset-0 z-30 bg-slate-950/50 backdrop-blur-sm lg:hidden" x-cloak x-show="mobileSidebar" x-transition.opacity @click="mobileSidebar = false"></div>
+    <aside class="landsync-sidebar fixed inset-y-0 left-0 z-40 flex w-[278px] flex-col transition-transform duration-300 lg:sticky lg:top-0 lg:h-screen" :class="mobileSidebar ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'">
+      <div class="flex h-[84px] items-center justify-between px-6">
+        <a href="{% url 'dashboard:overview' %}" class="sidebar-brand flex items-center gap-3" aria-label="LANDSYNC overview">
+          <span class="logo-mark"><span></span><span></span><span></span></span>
+          <span><strong class="sidebar-brand-name">LANDSYNC</strong><small class="sidebar-brand-caption">NATIONAL LAND INTELLIGENCE PLATFORM</small></span>
+        </a>
+        <button type="button" class="icon-button sidebar-close lg:hidden" @click="mobileSidebar = false" aria-label="Close navigation">×</button>
+      </div>
+      <nav class="scrollbar-thin flex-1 overflow-y-auto px-4 pb-6" aria-label="Primary navigation">
+        <p class="nav-section-label">Workspace</p>
+        <a class="nav-link{% if request.resolver_match.namespace == 'dashboard' %} nav-link-active{% endif %}" {% if request.resolver_match.namespace == 'dashboard' %}aria-current="page"{% endif %} href="{% url 'dashboard:overview' %}"><span class="nav-icon">{% include 'components/icon.html' with icon='overview' %}</span><span>Overview</span></a>
+        <a class="nav-link{% if request.resolver_match.namespace == 'projects' %} nav-link-active{% endif %}" {% if request.resolver_match.namespace == 'projects' %}aria-current="page"{% endif %} href="{% url 'projects:list' %}"><span class="nav-icon">{% include 'components/icon.html' with icon='projects' %}</span><span>Projects</span></a>
+        <a class="nav-link{% if request.resolver_match.namespace == 'parcels' and request.resolver_match.url_name == 'map' %} nav-link-active{% endif %}" {% if request.resolver_match.namespace == 'parcels' and request.resolver_match.url_name == 'map' %}aria-current="page"{% endif %} href="{% url 'parcels:map' %}"><span class="nav-icon">{% include 'components/icon.html' with icon='map' %}</span><span>GeoPulse Map</span></a>
+        <a class="nav-link{% if request.resolver_match.namespace == 'parcels' and request.resolver_match.url_name != 'map' %} nav-link-active{% endif %}" {% if request.resolver_match.namespace == 'parcels' and request.resolver_match.url_name != 'map' %}aria-current="page"{% endif %} href="{% url 'parcels:list' %}"><span class="nav-icon">{% include 'components/icon.html' with icon='parcel' %}</span><span>Land Parcels</span></a>
+        <a class="nav-link{% if request.resolver_match.namespace == 'landowners' %} nav-link-active{% endif %}" {% if request.resolver_match.namespace == 'landowners' %}aria-current="page"{% endif %} href="{% url 'landowners:list' %}"><span class="nav-icon">{% include 'components/icon.html' with icon='users' %}</span><span>Landowners</span></a>
+
+        <p class="nav-section-label mt-7">Operations</p>
+        <a class="nav-link{% if request.resolver_match.namespace == 'workflows' %} nav-link-active{% endif %}" {% if request.resolver_match.namespace == 'workflows' %}aria-current="page"{% endif %} href="{% url 'workflows:my_work' %}"><span class="nav-icon">{% include 'components/icon.html' with icon='workflow' %}</span><span>My Work</span></a>
+        <a class="nav-link{% if request.resolver_match.namespace == 'compensation' %} nav-link-active{% endif %}" {% if request.resolver_match.namespace == 'compensation' %}aria-current="page"{% endif %} href="{% url 'compensation:list' %}"><span class="nav-icon">{% include 'components/icon.html' with icon='wallet' %}</span><span>Compensation</span></a>
+        <a class="nav-link{% if request.resolver_match.namespace == 'acquisition' %} nav-link-active{% endif %}" {% if request.resolver_match.namespace == 'acquisition' %}aria-current="page"{% endif %} href="{% url 'acquisition:approvals' %}"><span class="nav-icon">{% include 'components/icon.html' with icon='stamp' %}</span><span>Approvals</span></a>
+        <a class="nav-link{% if request.resolver_match.namespace == 'notifications' %} nav-link-active{% endif %}" {% if request.resolver_match.namespace == 'notifications' %}aria-current="page"{% endif %} href="{% url 'notifications:center' %}"><span class="nav-icon">{% include 'components/icon.html' with icon='bell' %}</span><span>Alert Center</span></a>
+
+        <p class="nav-section-label mt-7">Intelligence</p>
+        <a class="nav-link{% if request.resolver_match.namespace == 'analytics' %} nav-link-active{% endif %}" {% if request.resolver_match.namespace == 'analytics' %}aria-current="page"{% endif %} href="{% url 'analytics:decision_support' %}"><span class="nav-icon">{% include 'components/icon.html' with icon='sparkles' %}</span><span>Decision Support</span></a>
+        <a class="nav-link" href="{% url 'analytics:decision_support' %}#reports"><span class="nav-icon">{% include 'components/icon.html' with icon='chart' %}</span><span>Analytics &amp; Reports</span></a>
+        <a class="nav-link{% if request.resolver_match.namespace == 'audit' %} nav-link-active{% endif %}" {% if request.resolver_match.namespace == 'audit' %}aria-current="page"{% endif %} href="{% url 'audit:list' %}"><span class="nav-icon">{% include 'components/icon.html' with icon='audit' %}</span><span>Audit Trail</span></a>
+
+        <p class="nav-section-label mt-7">Administration</p>
+        <a class="nav-link{% if request.resolver_match.namespace == 'accounts' and request.resolver_match.url_name == 'user_list' %} nav-link-active{% endif %}" {% if request.resolver_match.namespace == 'accounts' and request.resolver_match.url_name == 'user_list' %}aria-current="page"{% endif %} href="{% url 'accounts:user_list' %}"><span class="nav-icon">{% include 'components/icon.html' with icon='users' %}</span><span>User Management</span></a>
+        <a class="nav-link{% if request.resolver_match.namespace == 'accounts' and request.resolver_match.url_name == 'user_edit' %} nav-link-active{% endif %}" {% if request.resolver_match.namespace == 'accounts' and request.resolver_match.url_name == 'user_edit' %}aria-current="page"{% endif %} href="{% url 'accounts:user_list' %}"><span class="nav-icon">{% include 'components/icon.html' with icon='shield-check' %}</span><span>Roles &amp; Permissions</span></a>
+        <a class="nav-link{% if request.resolver_match.namespace == 'accounts' and request.resolver_match.url_name == 'profile' %} nav-link-active{% endif %}" {% if request.resolver_match.namespace == 'accounts' and request.resolver_match.url_name == 'profile' %}aria-current="page"{% endif %} href="{% url 'accounts:profile' %}"><span class="nav-icon">{% include 'components/icon.html' with icon='settings' %}</span><span>System Settings</span></a>
+      </nav>
+      <div class="sidebar-foundation mx-4 mb-4 rounded-2xl p-4">
+        <div class="sidebar-foundation-title flex items-center gap-2"><span class="status-dot"></span> PLATFORM FOUNDATION</div>
+        <p class="sidebar-foundation-copy mt-2">Your role and geographic access shape the records you can view. Choose a workspace section to get started.</p>
+      </div>
+    </aside>
+
+    <main class="min-w-0 flex-1">
+      <header class="sticky top-0 z-20 border-b border-slate-200/80 bg-[#F5F4EF]/90 px-4 py-3 backdrop-blur-xl dark:border-slate-800 dark:bg-slate-950/85 sm:px-6 lg:px-8">
+        <div class="flex h-11 items-center justify-between gap-3">
+          <div class="flex min-w-0 items-center gap-3">
+            <button type="button" class="icon-button lg:hidden" @click="mobileSidebar = true" aria-label="Open navigation"><span class="hamburger"></span><span class="hamburger"></span></button>
+            <div class="hidden items-center gap-2 text-sm text-slate-500 sm:flex"><a href="{% url 'dashboard:overview' %}" class="breadcrumb-home">Workspace</a><span class="text-slate-300">/</span><strong class="font-semibold text-slate-800 dark:text-slate-100">{% if title %}{{ title }}{% elif request.resolver_match.namespace == 'dashboard' %}Overview{% else %}{{ request.resolver_match.app_name|default:'Workspace'|title }}{% endif %}</strong></div>
+          </div>
+          <div class="flex items-center gap-2 sm:gap-3">
+            <button type="button" class="global-search hidden w-[300px] items-center justify-between sm:flex" @click="openCommand()" aria-label="Search LANDSYNC">
+              <span class="flex items-center gap-2"><span class="h-4 w-4 text-slate-400">{% include 'components/icon.html' with icon='search' %}</span><span>Search platform...</span></span><kbd>⌘ K</kbd>
+            </button>
+            <button type="button" class="icon-button sm:hidden" @click="openCommand()" aria-label="Search LANDSYNC"><span class="h-5 w-5">{% include 'components/icon.html' with icon='search' %}</span></button>
+            <button type="button" class="icon-button" @click="darkMode = !darkMode; saveTheme()" aria-label="Toggle colour theme"><span class="theme-icon" x-text="darkMode ? '☀' : '◐'"></span></button>
+            <button type="button" class="icon-button relative" @click="notificationOpen = !notificationOpen" aria-label="Open notifications" :aria-expanded="notificationOpen"><span class="h-5 w-5">{% include 'components/icon.html' with icon='bell' %}</span>{% if shell_unread_alerts %}<span class="notification-count">{{ shell_unread_alerts }}</span>{% endif %}</button>
+            <div class="hidden h-8 w-px bg-slate-200 sm:block dark:bg-slate-700"></div>
+            <button type="button" class="flex items-center gap-2 rounded-xl px-1.5 py-1 text-left transition hover:bg-slate-200/80 dark:hover:bg-slate-800" @click="profileOpen = !profileOpen" :aria-expanded="profileOpen" aria-haspopup="true">
+              <span class="avatar">{% if user.is_authenticated %}{{ user.username|slice:':1'|upper }}{% else %}G{% endif %}</span>
+              <span class="hidden leading-tight sm:block"><strong class="block text-xs text-slate-800 dark:text-white">{% if user.is_authenticated %}{{ user.get_full_name|default:user.username }}{% else %}Guest preview{% endif %}</strong><small class="text-[10px] font-semibold text-slate-400">{% if user.is_authenticated %}Platform user{% else %}Foundation mode{% endif %}</small></span>
+              <span class="hidden h-4 w-4 text-slate-400 sm:block">{% include 'components/icon.html' with icon='chevron-down' %}</span>
+            </button>
+          </div>
+        </div>
+      </header>
+      <div class="profile-menu" x-show="profileOpen" x-cloak @click.outside="profileOpen = false"><a href="{% url 'accounts:profile' %}">My profile</a><a href="{% url 'accounts:password_change' %}">Change password</a><form method="post" action="{% url 'accounts:logout' %}">{% csrf_token %}<button type="submit">Sign out</button></form></div>
+
+      <section class="px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+        {% if messages %}
+          <div class="mb-5 space-y-2" aria-live="polite">{% for message in messages %}<div class="toast-message">{{ message }}</div>{% endfor %}</div>
+        {% endif %}
+        {% block content %}{% endblock %}
+      </section>
+    </main>
+  </div>
+
+  <div class="overlay-panel fixed inset-y-0 right-0 z-50 flex w-full max-w-md translate-x-full flex-col bg-white shadow-2xl transition-transform duration-300 dark:bg-slate-900" :class="notificationOpen ? 'translate-x-0' : 'translate-x-full'" :aria-hidden="!notificationOpen" :inert="!notificationOpen" role="dialog" aria-modal="true" aria-labelledby="alert-drawer-title" @click.outside="notificationOpen = false" x-cloak>
+    <div class="flex items-center justify-between border-b border-slate-100 px-6 py-5 dark:border-slate-800"><div><p class="eyebrow">Signal desk</p><h2 id="alert-drawer-title" class="mt-1 text-lg font-extrabold">Recent alerts</h2></div><button type="button" class="icon-button" @click="notificationOpen = false" aria-label="Close notifications">×</button></div>
+    <div class="flex-1 space-y-3 overflow-y-auto p-5">
+      {% for alert in shell_alerts %}
+      <article class="alert-item"><span class="alert-priority priority-{{ alert.priority }}"></span><div><div class="flex items-start justify-between gap-3"><h3>{{ alert.title }}</h3><span class="badge badge-{{ alert.priority }}">{{ alert.get_priority_display }}</span></div><p>{{ alert.description|default:alert.get_category_display }}</p><small>{% if alert.project %}{{ alert.project.project_id }} · {% endif %}{{ alert.created_at|timesince }} ago</small></div></article>
+      {% empty %}
+      <div class="empty-state"><span class="empty-icon">{% include 'components/icon.html' with icon='bell' %}</span><h3>No alerts yet</h3><p>Automated and officer alerts will appear here as soon as operating records exist.</p></div>
+      {% endfor %}
+    </div>
+    <div class="flex items-center justify-between gap-3 border-t border-slate-100 p-5 dark:border-slate-800"><p class="text-xs leading-5 text-slate-500">Review alerts and mark them as read in the Alert Center.</p><a class="text-link shrink-0" href="{% url 'notifications:center' %}">Open Alert Center <span>→</span></a></div>
+  </div>
+
+  <div class="command-backdrop fixed inset-0 z-[60] grid place-items-start bg-slate-950/45 p-4 pt-[12vh] backdrop-blur-sm" x-show="commandOpen" x-cloak x-transition.opacity @click.self="commandOpen = false">
+    <section class="command-panel w-full max-w-2xl overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-slate-900" @click.stop @keydown.arrow-down.prevent="moveCommand(1)" @keydown.arrow-up.prevent="moveCommand(-1)">
+    <div class="flex items-center gap-3 border-b border-slate-100 px-5 dark:border-slate-800"><span class="h-5 w-5 text-slate-400">{% include 'components/icon.html' with icon='search' %}</span><input x-ref="commandInput" x-model="commandQuery" type="search" class="command-input" placeholder="Search LANDSYNC or choose an action…" aria-label="Command palette search"><kbd>ESC</kbd></div>
+    <div class="p-3" x-ref="commandList">
+        <p class="command-label">Navigate</p>
+        <a href="{% url 'dashboard:overview' %}" class="command-row" x-show="!commandQuery || 'open overview national portfolio command dashboard'.includes(commandQuery.toLowerCase())"><span class="command-row-icon">{% include 'components/icon.html' with icon='overview' %}</span><span><strong>Open overview</strong><small>National portfolio command dashboard</small></span><kbd>↵</kbd></a>
+        <a href="{% url 'projects:list' %}" class="command-row" x-show="!commandQuery || 'projects portfolio'.includes(commandQuery.toLowerCase())"><span class="command-row-icon">{% include 'components/icon.html' with icon='projects' %}</span><span><strong>Browse projects</strong><small>Open the project register</small></span><kbd>↵</kbd></a>
+        <a href="{% url 'parcels:map' %}" class="command-row" x-show="!commandQuery || 'map geopulse parcels'.includes(commandQuery.toLowerCase())"><span class="command-row-icon">{% include 'components/icon.html' with icon='map' %}</span><span><strong>Open GeoPulse</strong><small>View the geospatial parcel map</small></span><kbd>↵</kbd></a>
+        <p class="command-label mt-4" x-show="!commandQuery || 'create project register parcel'.includes(commandQuery.toLowerCase())">Quick actions</p>
+        <a href="{% url 'projects:create' %}" class="command-row" x-show="!commandQuery || 'create project project management'.includes(commandQuery.toLowerCase())"><span class="command-row-icon">{% include 'components/icon.html' with icon='projects' %}</span><span><strong>Create project</strong><small>Register a new portfolio project</small></span><kbd>↵</kbd></a>
+        <a href="{% url 'parcels:create' %}" class="command-row" x-show="!commandQuery || 'register parcel parcel management'.includes(commandQuery.toLowerCase())"><span class="command-row-icon">{% include 'components/icon.html' with icon='parcel' %}</span><span><strong>Register parcel</strong><small>Add a parcel to an acquisition project</small></span><kbd>↵</kbd></a>
+        <p class="command-empty" x-show="commandQuery && !commandRows().length" x-cloak aria-live="polite">No matching actions. Try searching for a project, parcel, or map.</p>
+      </div>
+      <div class="border-t border-slate-100 px-5 py-3 text-[11px] text-slate-400 dark:border-slate-800"><span class="mr-4"><kbd>↑↓</kbd> move</span><span><kbd>↵</kbd> open</span><span class="ml-4"><kbd>ESC</kbd> close</span></div>
+    </section>
+  </div>
+  {% block extra_body %}{% endblock %}
+</body>
+</html>
