@@ -7,6 +7,7 @@ from django.utils import timezone
 
 from acquisition.models import AcquisitionCase
 from core.permissions import ROLE_DISTRICT_OFFICER, ROLE_NATIONAL_ADMIN, ROLE_STATE_OFFICER, ROLE_SUPER_ADMIN, has_any_role
+from core.permissions import scope_by_geography
 from notifications.services import create_alert
 
 from .models import WorkflowStage, WorkflowTask
@@ -90,6 +91,15 @@ def complete_stage(stage, user, comments=""):
     """Perform a human-authorized stage completion and unlock the next stage."""
     if not has_any_role(user, ROLE_SUPER_ADMIN, ROLE_NATIONAL_ADMIN, ROLE_STATE_OFFICER, ROLE_DISTRICT_OFFICER):
         raise ValidationError("Only authorized acquisition officers may approve a workflow stage.")
+    if not scope_by_geography(
+        user,
+        AcquisitionCase.objects.filter(pk=stage.acquisition_case_id),
+        state_field="parcel__state",
+        district_field="parcel__district",
+    ).exists():
+        raise ValidationError("This workflow stage is outside your geographic assignment.")
+    if stage.assigned_officer_id and stage.assigned_officer_id != user.pk and not has_any_role(user, ROLE_SUPER_ADMIN, ROLE_NATIONAL_ADMIN):
+        raise ValidationError("This workflow stage is assigned to another officer.")
     allowed, reason = can_transition(stage)
     if not allowed:
         stage.status = WorkflowStage.Status.BLOCKED

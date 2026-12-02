@@ -5,7 +5,7 @@
   <div>
     <p class="eyebrow">Geospatial intelligence</p>
     <h1>GeoPulse Map</h1>
-    <p>Explore accessible parcels on an OpenStreetMap basemap. Parcel markers refresh automatically every 15 seconds.</p>
+    <p>Explore saved parcel coordinates on a live OpenStreetMap basemap. Changes refresh automatically every 15 seconds.</p>
   </div>
 </section>
 <section class="panel map-workspace">
@@ -37,9 +37,9 @@
       <span><i class="map-legend-dot pending"></i>Pending / not started</span>
       <span><i class="map-legend-dot delayed"></i>Delayed</span>
     </div>
-    <div class="map-attribution-note">Markers reflect accessible records; sample records are fictional demo data.</div>
+    <div class="map-attribution-note">Markers reflect saved parcel points in your access scope. Demo records are fictional.</div>
   </div>
-  <p id="map-empty-note" class="map-empty-note" {% if points %}hidden{% endif %}>There are no parcel coordinates in your current access scope yet.</p>
+  <p id="map-empty-note" class="map-empty-note" {% if points %}hidden{% endif %}>No saved parcel coordinates are visible in your current access scope. Add latitude and longitude when registering a parcel, or select its point on the map.</p>
 </section>
 {{ points|json_script:'map-points-data' }}
 {% endblock %}

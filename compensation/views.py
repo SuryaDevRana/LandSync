@@ -7,7 +7,7 @@ from datetime import timedelta
 
 from audit.models import AuditLog
 from audit.services import record_event
-from core.permissions import ROLE_FINANCE_OFFICER, ROLE_NATIONAL_ADMIN, ROLE_SUPER_ADMIN, has_any_role
+from core.permissions import ROLE_AUDITOR, ROLE_DISTRICT_OFFICER, ROLE_FINANCE_OFFICER, ROLE_NATIONAL_ADMIN, ROLE_STATE_OFFICER, ROLE_SUPER_ADMIN, ROLE_VERIFICATION_OFFICER, has_any_role, scope_by_geography
 from notifications.services import create_alert
 from workflows.models import WorkflowTask
 
@@ -17,9 +17,18 @@ from .models import CompensationRecord
 
 def _compensations_for(user):
     queryset = CompensationRecord.objects.select_related("acquisition_case", "parcel", "landowner", "finance_officer", "acquisition_case__project")
-    if has_any_role(user, "CITIZEN") and not has_any_role(user, ROLE_SUPER_ADMIN, ROLE_NATIONAL_ADMIN, ROLE_FINANCE_OFFICER):
+    if has_any_role(user, "CITIZEN") and not has_any_role(
+        user,
+        ROLE_SUPER_ADMIN,
+        ROLE_NATIONAL_ADMIN,
+        ROLE_STATE_OFFICER,
+        ROLE_DISTRICT_OFFICER,
+        ROLE_VERIFICATION_OFFICER,
+        ROLE_FINANCE_OFFICER,
+        ROLE_AUDITOR,
+    ):
         return queryset.filter(landowner__user=user)
-    return queryset
+    return scope_by_geography(user, queryset, "parcel__state", "parcel__district")
 
 
 @login_required

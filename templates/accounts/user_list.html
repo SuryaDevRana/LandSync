@@ -1,1 +1,60 @@
-{% extends 'layouts/base.html' %}{% block content %}<section class="page-heading"><div><p class="eyebrow">Administration</p><h1>{{ title }}</h1><p>{{ subtitle }}</p></div></section><section class="panel data-panel"><div class="responsive-table"><table><thead><tr><th>User</th><th>Roles</th><th>Geographic assignment</th><th>Active</th><th></th></tr></thead><tbody>{% for account in users %}<tr><td><strong>{{ account.get_full_name|default:account.username }}</strong><small>{{ account.email }}</small></td><td>{% for group in account.groups.all %}<span class="badge badge-medium">{{ group.name }}</span>{% empty %}<small>Unassigned</small>{% endfor %}</td><td>{{ account.landsync_profile.assigned_district|default:account.landsync_profile.assigned_state|default:'National / not assigned' }}</td><td>{{ account.is_active|yesno:'Yes,No' }}</td><td class="table-action"><a href="{% url 'accounts:user_edit' account.pk %}">Manage</a></td></tr>{% endfor %}</tbody></table></div></section>{% endblock %}
+{% extends 'layouts/base.html' %}
+{% block content %}
+<section class="page-heading">
+  <div><p class="eyebrow">Administration</p><h1>{{ title }}</h1><p>{{ subtitle }}</p></div>
+</section>
+<section class="panel data-panel">
+  <form method="get" class="table-toolbar" role="search">
+    <label class="table-search">
+      <span class="sr-only">Search users</span>
+      <input type="search" name="q" value="{{ query }}" placeholder="Search name, username, or email">
+    </label>
+    <label>
+      <span class="sr-only">Filter by role</span>
+      <select name="role">
+        <option value="">All roles</option>
+        {% for role, label in role_options %}<option value="{{ role }}"{% if selected_role == role %} selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>
+      <span class="sr-only">Filter by account status</span>
+      <select name="status">
+        <option value="">All statuses</option>
+        <option value="active"{% if status == 'active' %} selected{% endif %}>Active</option>
+        <option value="inactive"{% if status == 'inactive' %} selected{% endif %}>Inactive</option>
+      </select>
+    </label>
+    <button class="primary-button" type="submit">Apply filters</button>
+    {% if query or selected_role or status %}<a class="secondary-button" href="{% url 'accounts:user_list' %}">Clear</a>{% endif %}
+  </form>
+  <div class="responsive-table">
+    <table>
+      <thead><tr><th>User</th><th>Roles</th><th>Geographic assignment</th><th>Active</th><th></th></tr></thead>
+      <tbody>
+        {% for account in users %}
+        <tr>
+          <td><strong>{{ account.get_full_name|default:account.username }}</strong><small>{{ account.email|default:"No email address" }}</small></td>
+          <td>{% for group in account.groups.all %}<span class="badge badge-medium">{{ group.name }}</span>{% empty %}<small>Unassigned</small>{% endfor %}</td>
+          <td>{{ account.landsync_profile.assigned_district|default:account.landsync_profile.assigned_state|default:"National / not assigned" }}</td>
+          <td>{{ account.is_active|yesno:"Yes,No" }}</td>
+          <td class="table-action"><a href="{% url 'accounts:user_edit' account.pk %}">Manage</a></td>
+        </tr>
+        {% empty %}
+        <tr><td class="table-empty" colspan="5"><strong>No users found</strong><p>Try changing or clearing the filters.</p></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if users.has_other_pages %}
+  <nav class="pagination" aria-label="Pagination">
+    {% if users.has_previous %}
+      <a href="?page={{ users.previous_page_number }}&amp;q={{ query|urlencode }}&amp;role={{ selected_role|urlencode }}&amp;status={{ status|urlencode }}">Previous</a>
+    {% else %}<span></span>{% endif %}
+    <span>Page {{ users.number }} of {{ users.paginator.num_pages }}</span>
+    {% if users.has_next %}
+      <a href="?page={{ users.next_page_number }}&amp;q={{ query|urlencode }}&amp;role={{ selected_role|urlencode }}&amp;status={{ status|urlencode }}">Next</a>
+    {% else %}<span></span>{% endif %}
+  </nav>
+  {% endif %}
+</section>
+{% endblock %}

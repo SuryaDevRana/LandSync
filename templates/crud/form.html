@@ -2,5 +2,18 @@
 {% block title %}{{ title }} · LANDSYNC{% endblock %}
 {% block content %}
 <section class="page-heading"><div><p class="eyebrow">Governed operation</p><h1>{{ title }}</h1><p>{{ subtitle }}</p></div></section>
+{% if map_picker %}
+<section class="parcel-location-picker" aria-labelledby="parcel-location-heading">
+  <div class="parcel-location-header">
+    <div><p class="eyebrow">Parcel coordinates</p><h2 id="parcel-location-heading">Choose a point on the map</h2><p>Click the map or drag the pin. You can also enter coordinates in the fields below.</p></div>
+    <button id="parcel-location-clear" class="secondary-button" type="button">Clear pin</button>
+  </div>
+  <div id="parcel-location-map" class="parcel-location-map" aria-label="Map picker for parcel coordinates"></div>
+  <div class="parcel-location-footer">
+    <span id="parcel-location-readout" role="status" aria-live="polite">No point selected. Coordinates are optional.</span>
+    <span>Map tiles © OpenStreetMap contributors</span>
+  </div>
+</section>
+{% endif %}
 <section class="panel form-panel"><form method="post" enctype="multipart/form-data" class="landsync-form">{% csrf_token %}{% if form.non_field_errors %}<div class="form-errors">{{ form.non_field_errors }}</div>{% endif %}<div class="form-grid">{% for field in form %}<div class="form-field {% if field.name == 'description' or field.name == 'remarks' or field.name == 'address' or field.name == 'calculation_breakdown' %}form-field-wide{% endif %}"><label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %}<span>*</span>{% endif %}</label>{{ field }}{% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}{% for error in field.errors %}<em>{{ error }}</em>{% endfor %}</div>{% endfor %}</div><div class="form-actions"><a class="secondary-button" href="{% if cancel_args %}{% url cancel_url cancel_args.0 %}{% else %}{% url cancel_url %}{% endif %}">Cancel</a><button class="primary-button" type="submit">Save record</button></div></form></section>
 {% endblock %}

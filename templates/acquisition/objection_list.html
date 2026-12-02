@@ -1,0 +1,25 @@
+{% extends 'layouts/base.html' %}
+{% block title %}Objections · LANDSYNC{% endblock %}
+{% block content %}
+<section class="page-heading"><div><p class="eyebrow">Landowner concerns</p><h1>Objections</h1><p>Review and track case-linked objections.</p></div><a class="primary-button" href="{% url 'acquisition:objection_create' %}">Submit objection</a></section>
+<section class="panel data-panel">
+  <form method="get" class="table-toolbar">
+    <select name="status" aria-label="Filter objections by status">
+      <option value="">All statuses</option>
+      {% for value, label in status_choices %}<option value="{{ value }}" {% if active_status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    <button class="secondary-button" type="submit">Apply filter</button>
+    {% if active_status %}<a class="table-clear-link" href="?">Clear filter</a>{% endif %}
+    <span class="table-result-count">{{ objections.paginator.count }} result{{ objections.paginator.count|pluralize }}</span>
+  </form>
+  <div class="responsive-table"><table><thead><tr><th>Objection</th><th>Case / owner</th><th>Category</th><th>Status</th><th>Assigned officer</th><th></th></tr></thead><tbody>
+    {% for objection in objections %}<tr><td><strong>{{ objection.objection_id }}</strong><small>{{ objection.submitted_date|date:'d M Y' }}</small></td><td><a href="{% url 'acquisition:detail' objection.acquisition_case_id %}">{{ objection.acquisition_case.case_id }}</a><small>{{ objection.landowner.full_name }}</small></td><td>{{ objection.get_category_display }}</td><td><span class="badge badge-{{ objection.status }}">{{ objection.get_status_display }}</span></td><td>{{ objection.assigned_officer|default:'Unassigned' }}</td><td class="table-action">{% if can_review %}<a href="{% url 'acquisition:objection_review' objection.pk %}">Review</a>{% endif %}</td></tr>
+    {% empty %}<tr><td colspan="6"><div class="table-empty"><strong>No objections found</strong><p>Submitted objections appear here for tracking and review.</p></div></td></tr>{% endfor %}
+  </tbody></table></div>
+  {% if objections.has_other_pages %}<nav class="pagination" aria-label="Pagination">
+    {% if objections.has_previous %}<a href="?page={{ objections.previous_page_number }}{% if active_status %}&amp;status={{ active_status|urlencode }}{% endif %}">Previous</a>{% else %}<span></span>{% endif %}
+    <span>Page {{ objections.number }} of {{ objections.paginator.num_pages }}</span>
+    {% if objections.has_next %}<a href="?page={{ objections.next_page_number }}{% if active_status %}&amp;status={{ active_status|urlencode }}{% endif %}">Next</a>{% else %}<span></span>{% endif %}
+  </nav>{% endif %}
+</section>
+{% endblock %}

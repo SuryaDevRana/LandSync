@@ -105,6 +105,7 @@ def get_dashboard_context(user=None) -> dict:
             "status": parcel.acquisition_status,
             "verification": parcel.get_verification_status_display(),
             "area": float(parcel.area),
+            "area_unit": parcel.area_unit,
             "demo": True,
             "lat": float(parcel.latitude),
             "lng": float(parcel.longitude),

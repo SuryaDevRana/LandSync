@@ -16,11 +16,11 @@ from .services import decision_support_data
 def decision_support(request):
     if not has_any_role(request.user, ROLE_SUPER_ADMIN, ROLE_NATIONAL_ADMIN, ROLE_AUDITOR, "STATE_OFFICER", "DISTRICT_OFFICER"):
         return render(request, "errors/forbidden.html", status=403)
-    return render(request, "analytics/decision_support.html", decision_support_data())
+    return render(request, "analytics/decision_support.html", decision_support_data(request.user))
 
 
-def _risk_rows():
-    data = decision_support_data()
+def _risk_rows(user=None):
+    data = decision_support_data(user)
     return [[item["case"].case_id, item["case"].project.project_id, item["score"], item["category"], "; ".join(text for _, text in item["factors"]) or "No elevated factors"] for item in data["risks"]]
 
 
@@ -47,7 +47,7 @@ def risk_report(request, output="csv"):
     if not has_any_role(request.user, ROLE_SUPER_ADMIN, ROLE_NATIONAL_ADMIN, ROLE_AUDITOR):
         return render(request, "errors/forbidden.html", status=403)
     headers = ["Case ID", "Project", "Risk score", "Category", "Contributing factors"]
-    rows = _risk_rows()
+    rows = _risk_rows(request.user)
     stamp = timezone.localdate().isoformat()
     if output == "xlsx":
         response = HttpResponse(_xlsx(headers, rows), content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")

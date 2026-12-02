@@ -57,7 +57,7 @@
         {% endif %}
         <div class="map-attribution-note">Fictional demo marker locations only</div>
       </div>
-      <footer class="panel-footer"><span><i class="status-dot"></i> {{ map_points|length }} mapped demo parcel{{ map_points|length|pluralize }}</span><span>GIS filtering and full parcel panels arrive in the GeoPulse phase.</span></footer>
+      <footer class="panel-footer"><span><i class="status-dot"></i> {{ map_points|length }} mapped demo parcel{{ map_points|length|pluralize }}</span><a class="text-link" href="{% url 'parcels:map' %}">Open live GeoPulse map <span>→</span></a></footer>
     </article>
 
     <aside class="panel signal-panel">

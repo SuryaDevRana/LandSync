@@ -1,6 +1,8 @@
 from django.contrib import messages
+from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
+from django.db import transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -11,7 +13,7 @@ from core.permissions import ROLE_DISTRICT_OFFICER, ROLE_NATIONAL_ADMIN, ROLE_ST
 from notifications.services import create_alert
 from workflows.services import initialize_case_workflow
 
-from .forms import AcquisitionCaseForm, ApprovalDecisionForm, ObjectionForm
+from .forms import AcquisitionCaseForm, ApprovalDecisionForm, ApprovalRequestForm, ObjectionForm, ObjectionReviewForm
 from .models import AcquisitionCase, ApprovalRequest, Objection
 
 
@@ -20,6 +22,27 @@ def _cases_for(user):
     if has_any_role(user, "CITIZEN") and not has_any_role(user, ROLE_SUPER_ADMIN, ROLE_NATIONAL_ADMIN, ROLE_STATE_OFFICER, ROLE_DISTRICT_OFFICER):
         return queryset.filter(landowner__user=user)
     return scope_by_geography(user, queryset, "parcel__state", "parcel__district")
+
+
+def _objections_for(user):
+    queryset = Objection.objects.select_related(
+        "acquisition_case__project",
+        "acquisition_case__parcel",
+        "landowner",
+        "assigned_officer",
+    )
+    if has_any_role(user, "CITIZEN") and not has_any_role(user, ROLE_SUPER_ADMIN, ROLE_NATIONAL_ADMIN, ROLE_STATE_OFFICER, ROLE_DISTRICT_OFFICER):
+        return queryset.filter(landowner__user=user)
+    return queryset.filter(acquisition_case__in=_cases_for(user))
+
+
+def _officers_for_case(case):
+    return get_user_model().objects.filter(is_active=True).filter(
+        Q(is_superuser=True)
+        | Q(groups__name__in=(ROLE_SUPER_ADMIN, ROLE_NATIONAL_ADMIN))
+        | Q(groups__name=ROLE_STATE_OFFICER, landsync_profile__assigned_state=case.parcel.state)
+        | Q(groups__name=ROLE_DISTRICT_OFFICER, landsync_profile__assigned_district=case.parcel.district)
+    ).distinct()
 
 
 @login_required
@@ -63,12 +86,20 @@ def case_create(request):
 @login_required
 def objection_create(request):
     is_citizen = has_any_role(request.user, "CITIZEN") and not has_any_role(request.user, ROLE_SUPER_ADMIN, ROLE_NATIONAL_ADMIN, ROLE_STATE_OFFICER, ROLE_DISTRICT_OFFICER)
+    if not is_citizen and not has_any_role(request.user, ROLE_SUPER_ADMIN, ROLE_NATIONAL_ADMIN, ROLE_STATE_OFFICER, ROLE_DISTRICT_OFFICER):
+        return render(request, "errors/forbidden.html", status=403)
+    cases = _cases_for(request.user)
     form = ObjectionForm(request.POST or None)
-    if is_citizen and hasattr(request.user, "landowner_record"):
+    form.fields["acquisition_case"].queryset = cases
+    form.fields["landowner"].queryset = form.fields["landowner"].queryset.filter(
+        acquisition_cases__in=cases
+    ).distinct()
+    if is_citizen:
         form.fields["landowner"].queryset = form.fields["landowner"].queryset.filter(user=request.user)
-        form.fields["acquisition_case"].queryset = _cases_for(request.user)
     if request.method == "POST" and form.is_valid():
-        objection = form.save()
+        objection = form.save(commit=False)
+        objection.assigned_officer = objection.acquisition_case.assigned_officer
+        objection.save()
         record_event(request=request, action=AuditLog.Action.CREATE, instance=objection)
         create_alert(title=f"Objection received · {objection.objection_id}", category="workflow", priority="high", project=objection.acquisition_case.project, acquisition_case=objection.acquisition_case, recipient=objection.assigned_officer, description="A landowner objection requires a human review.")
         messages.success(request, "Objection submitted and routed for review.")
@@ -77,18 +108,121 @@ def objection_create(request):
 
 
 @login_required
+def objection_list(request):
+    objections = _objections_for(request.user)
+    if request.GET.get("status"):
+        objections = objections.filter(status=request.GET["status"])
+    return render(request, "acquisition/objection_list.html", {
+        "objections": Paginator(objections, 15).get_page(request.GET.get("page")),
+        "status_choices": Objection.Status.choices,
+        "active_status": request.GET.get("status", ""),
+        "can_review": has_any_role(request.user, ROLE_SUPER_ADMIN, ROLE_NATIONAL_ADMIN, ROLE_STATE_OFFICER, ROLE_DISTRICT_OFFICER),
+    })
+
+
+@login_required
+def objection_review(request, pk):
+    if not has_any_role(request.user, ROLE_SUPER_ADMIN, ROLE_NATIONAL_ADMIN, ROLE_STATE_OFFICER, ROLE_DISTRICT_OFFICER):
+        return render(request, "errors/forbidden.html", status=403)
+    objection = get_object_or_404(_objections_for(request.user), pk=pk)
+    form = ObjectionReviewForm(request.POST or None, instance=objection)
+    form.fields["assigned_officer"].queryset = _officers_for_case(objection.acquisition_case)
+    if request.method == "POST" and form.is_valid():
+        previous = {"status": objection.status, "assigned_officer": objection.assigned_officer_id}
+        objection = form.save()
+        record_event(
+            request=request,
+            action=AuditLog.Action.UPDATE,
+            instance=objection,
+            previous_data=previous,
+            reason=objection.resolution,
+        )
+        if objection.landowner.user_id:
+            create_alert(
+                title=f"Objection updated · {objection.objection_id}",
+                category="workflow",
+                priority="medium",
+                project=objection.acquisition_case.project,
+                acquisition_case=objection.acquisition_case,
+                recipient=objection.landowner.user,
+                description=objection.resolution or f"Your objection status is now {objection.get_status_display().lower()}.",
+            )
+        messages.success(request, "Objection review saved.")
+        return redirect("acquisition:objections")
+    return render(request, "crud/form.html", {
+        "form": form,
+        "title": f"Review {objection.objection_id}",
+        "subtitle": f"{objection.acquisition_case.case_id} · {objection.landowner.full_name}",
+        "cancel_url": "acquisition:objections",
+    })
+
+
+@login_required
 def approval_list(request):
-    queryset = ApprovalRequest.objects.select_related("acquisition_case", "approver", "requested_by")
+    if not has_any_role(request.user, ROLE_SUPER_ADMIN, ROLE_NATIONAL_ADMIN, ROLE_STATE_OFFICER, ROLE_DISTRICT_OFFICER):
+        return render(request, "errors/forbidden.html", status=403)
+    queryset = ApprovalRequest.objects.select_related("acquisition_case", "approver", "requested_by").filter(
+        acquisition_case__in=_cases_for(request.user)
+    )
     if not has_any_role(request.user, ROLE_SUPER_ADMIN, ROLE_NATIONAL_ADMIN):
         queryset = queryset.filter(approver=request.user)
-    return render(request, "acquisition/approval_list.html", {"approvals": queryset, "title": "Approvals", "subtitle": "Human authorization queue"})
+    return render(request, "acquisition/approval_list.html", {
+        "approvals": Paginator(queryset, 15).get_page(request.GET.get("page")),
+        "title": "Approvals",
+        "subtitle": "Human authorization queue",
+    })
+
+
+@login_required
+def approval_create(request, case_pk):
+    if not has_any_role(request.user, ROLE_SUPER_ADMIN, ROLE_NATIONAL_ADMIN, ROLE_STATE_OFFICER, ROLE_DISTRICT_OFFICER):
+        return render(request, "errors/forbidden.html", status=403)
+    case = get_object_or_404(_cases_for(request.user).filter(is_archived=False), pk=case_pk)
+    approvers = _officers_for_case(case)
+    form = ApprovalRequestForm(request.POST or None)
+    form.fields["approver"].queryset = approvers
+    if request.method == "POST" and form.is_valid():
+        approval = form.save(commit=False)
+        approval.acquisition_case = case
+        approval.requested_by = request.user
+        with transaction.atomic():
+            approval.save()
+            record_event(request=request, action=AuditLog.Action.CREATE, instance=approval)
+            create_alert(
+                title=f"Approval requested · {case.case_id}",
+                category="approval",
+                priority="medium",
+                project=case.project,
+                acquisition_case=case,
+                recipient=approval.approver,
+                description=f"{approval.title} is waiting for your decision.",
+            )
+        messages.success(request, "Approval request sent to the assigned reviewer.")
+        return redirect("acquisition:approvals")
+    return render(request, "crud/form.html", {
+        "form": form,
+        "title": "Request approval",
+        "subtitle": f"{case.case_id} · {case.project.name}",
+        "cancel_url": "acquisition:detail",
+        "cancel_args": [case.pk],
+    })
 
 
 @login_required
 def approval_decide(request, pk):
-    approval = get_object_or_404(ApprovalRequest.objects.select_related("acquisition_case__project"), pk=pk)
-    if approval.approver_id and approval.approver_id != request.user.pk and not has_any_role(request.user, ROLE_SUPER_ADMIN, ROLE_NATIONAL_ADMIN):
+    if not has_any_role(request.user, ROLE_SUPER_ADMIN, ROLE_NATIONAL_ADMIN, ROLE_STATE_OFFICER, ROLE_DISTRICT_OFFICER):
         return render(request, "errors/forbidden.html", status=403)
+    cases = _cases_for(request.user)
+    approval = get_object_or_404(
+        ApprovalRequest.objects.select_related("acquisition_case__project").filter(acquisition_case__in=cases),
+        pk=pk,
+    )
+    is_admin = has_any_role(request.user, ROLE_SUPER_ADMIN, ROLE_NATIONAL_ADMIN)
+    if approval.approver_id != request.user.pk and not is_admin:
+        return render(request, "errors/forbidden.html", status=403)
+    if approval.decision != ApprovalRequest.Decision.PENDING:
+        messages.error(request, "This approval request has already been decided.")
+        return redirect("acquisition:approvals")
     form = ApprovalDecisionForm(request.POST or None, instance=approval)
     if request.method == "POST" and form.is_valid():
         approval = form.save(commit=False)
@@ -99,6 +233,15 @@ def approval_decide(request, pk):
             approval.approver = request.user
             approval.save()
             record_event(request=request, action=AuditLog.Action.APPROVE if approval.decision == ApprovalRequest.Decision.APPROVED else AuditLog.Action.REJECT, instance=approval, reason=approval.reason)
+            create_alert(
+                title=f"Approval {approval.get_decision_display().lower()} · {approval.acquisition_case.case_id}",
+                category="approval",
+                priority="medium",
+                project=approval.acquisition_case.project,
+                acquisition_case=approval.acquisition_case,
+                recipient=approval.requested_by,
+                description=approval.reason or "An approval request has received a decision.",
+            )
             messages.success(request, "Approval decision recorded in the audit trail.")
             return redirect("acquisition:approvals")
     return render(request, "crud/form.html", {"form": form, "title": approval.title, "subtitle": approval.acquisition_case.case_id, "cancel_url": "acquisition:approvals"})

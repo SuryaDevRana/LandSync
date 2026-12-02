@@ -6,6 +6,7 @@ from django.urls import reverse
 from core.permissions import ROLE_STATE_OFFICER
 from projects.models import Project
 
+from .forms import LandParcelForm
 from .models import LandParcel
 
 
@@ -98,3 +99,55 @@ class GeoPulseDataTests(TestCase):
         self.assertContains(response, 'data-refresh-url="/parcels/map/data/"')
         self.assertContains(response, f'<option value="{self.project.pk}" selected>')
         self.assertContains(response, 'option value="in_progress" selected')
+
+    def test_parcel_form_includes_map_picker_and_coordinate_fields(self):
+        response = self.client.get(reverse("parcels:create"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'id="parcel-location-map"')
+        self.assertContains(response, 'id="id_latitude"')
+        self.assertContains(response, 'id="id_longitude"')
+        self.assertContains(response, "Click the map or drag the pin.")
+
+    def test_newly_saved_coordinates_are_available_to_live_map(self):
+        response = self.client.post(
+            reverse("parcels:create"),
+            {
+                "parcel_id": "MAP-PARCEL-NEW",
+                "survey_number": "SURVEY-NEW",
+                "project": self.project.pk,
+                "state": "West State",
+                "district": "West District",
+                "area": "1.50",
+                "area_unit": "acre",
+                "land_type": "agricultural",
+                "latitude": "18.520430",
+                "longitude": "73.856744",
+                "ownership_status": "unverified",
+                "verification_status": "pending",
+                "acquisition_status": "in_progress",
+                "compensation_status": "pending",
+                "risk_level": "low",
+            },
+        )
+        self.assertEqual(
+            response.status_code,
+            302,
+            response.context["form"].errors if response.context and "form" in response.context else response.content[:500],
+        )
+        parcel = LandParcel.objects.get(parcel_id="MAP-PARCEL-NEW")
+        self.assertRedirects(response, reverse("parcels:detail", args=[parcel.pk]))
+        response = self.client.get(reverse("parcels:map_data"))
+        points = {point["id"]: point for point in response.json()["points"]}
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(points[parcel.parcel_id]["lat"], 18.52043)
+        self.assertEqual(points[parcel.parcel_id]["lng"], 73.856744)
+        self.assertEqual(points[parcel.parcel_id]["area_unit"], "acre")
+
+    def test_coordinate_fields_reject_values_outside_the_globe(self):
+        form = LandParcelForm(data={"latitude": "90.000001", "longitude": "180.000001"})
+
+        self.assertFalse(form.is_valid())
+        self.assertIn("Latitude must be between -90 and 90 degrees.", form.errors["latitude"])
+        self.assertIn("Longitude must be between -180 and 180 degrees.", form.errors["longitude"])

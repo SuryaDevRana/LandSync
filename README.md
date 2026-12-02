@@ -29,13 +29,22 @@ There is no React, Next.js, separate frontend, or Node.js backend.
    python manage.py migrate
    ```
 
-5. Load the clearly marked fictional dashboard data:
+5. Create the standard LANDSYNC role groups and the first administrator:
+
+   ```bash
+   python manage.py setup_landsync_roles
+   python manage.py createsuperuser
+   ```
+
+   Sign in with the superuser account to access **Users & Roles** in the administration navigation.
+
+6. Load the clearly marked fictional dashboard data:
 
    ```bash
    python manage.py seed_landsync_demo
    ```
 
-6. Run the application:
+7. Run the application:
 
    ```bash
    python manage.py runserver

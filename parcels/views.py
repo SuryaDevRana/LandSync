@@ -43,11 +43,12 @@ def _geopulse_points(request):
             "status": parcel.acquisition_status,
             "verification": parcel.get_verification_status_display(),
             "area": float(parcel.area),
+            "area_unit": parcel.area_unit,
             "lat": float(parcel.latitude),
             "lng": float(parcel.longitude),
             "demo": parcel.project.is_demo,
         }
-        for parcel in parcels.select_related("project")[:250]
+        for parcel in parcels.select_related("project").order_by("-updated_at", "-pk")[:250]
     ]
 
 
@@ -97,7 +98,7 @@ def parcel_create(request):
         record_event(request=request, action=AuditLog.Action.CREATE, instance=parcel)
         messages.success(request, "Land parcel registered.")
         return redirect("parcels:detail", pk=parcel.pk)
-    return render(request, "crud/form.html", {"form": form, "title": "Register parcel", "subtitle": "Add a governed land record", "cancel_url": "parcels:list"})
+    return render(request, "crud/form.html", {"form": form, "title": "Register parcel", "subtitle": "Add a governed land record", "cancel_url": "parcels:list", "map_picker": True})
 
 
 @login_required
@@ -111,7 +112,7 @@ def parcel_edit(request, pk):
         record_event(request=request, action=AuditLog.Action.UPDATE, instance=parcel)
         messages.success(request, "Parcel updated.")
         return redirect("parcels:detail", pk=parcel.pk)
-    return render(request, "crud/form.html", {"form": form, "title": f"Edit {parcel.parcel_id}", "subtitle": parcel.survey_number, "cancel_url": "parcels:detail", "cancel_args": [parcel.pk]})
+    return render(request, "crud/form.html", {"form": form, "title": f"Edit {parcel.parcel_id}", "subtitle": parcel.survey_number, "cancel_url": "parcels:detail", "cancel_args": [parcel.pk], "map_picker": True})
 
 
 @require_POST

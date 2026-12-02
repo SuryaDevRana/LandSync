@@ -141,7 +141,80 @@
 
   function parcelPopupHtml(point) {
     const demoLabel = point.demo === true ? " · FICTIONAL DEMO" : "";
-    return `<div class="map-popup"><div class="popup-id">${escapeHtml(point.id)}${demoLabel}</div><h3>${escapeHtml(point.survey)}</h3><p><b>Project:</b> ${escapeHtml(point.project_id)} · ${escapeHtml(point.project)}</p><p><b>Location:</b> ${escapeHtml(point.village)}, ${escapeHtml(point.district)}</p><p><b>Area:</b> ${escapeHtml(point.area)} ha · <b>Verification:</b> ${escapeHtml(point.verification)}</p></div>`;
+    const areaUnit = point.area_unit || "hectare";
+    return `<div class="map-popup"><div class="popup-id">${escapeHtml(point.id)}${demoLabel}</div><h3>${escapeHtml(point.survey)}</h3><p><b>Project:</b> ${escapeHtml(point.project_id)} · ${escapeHtml(point.project)}</p><p><b>Location:</b> ${escapeHtml(point.village)}, ${escapeHtml(point.district)}</p><p><b>Area:</b> ${escapeHtml(point.area)} ${escapeHtml(areaUnit)} · <b>Verification:</b> ${escapeHtml(point.verification)}</p></div>`;
+  }
+
+  function initialiseParcelLocationPicker() {
+    const target = document.getElementById("parcel-location-map");
+    const latitudeInput = document.getElementById("id_latitude");
+    const longitudeInput = document.getElementById("id_longitude");
+    if (!target || !latitudeInput || !longitudeInput || !window.L) return;
+
+    const latitude = Number(latitudeInput.value);
+    const longitude = Number(longitudeInput.value);
+    const hasLocation = latitudeInput.value !== "" && longitudeInput.value !== ""
+      && Number.isFinite(latitude) && Number.isFinite(longitude)
+      && latitude >= -90 && latitude <= 90 && longitude >= -180 && longitude <= 180;
+    const map = window.L.map(target, { scrollWheelZoom: false })
+      .setView(hasLocation ? [latitude, longitude] : [22.9734, 78.6569], hasLocation ? 13 : 5);
+    window.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: "&copy; OpenStreetMap contributors",
+    }).addTo(map);
+    window.L.control.scale({ imperial: false }).addTo(map);
+
+    const readout = document.getElementById("parcel-location-readout");
+    let marker = null;
+    const markerIcon = window.L.divIcon({
+      className: "parcel-marker",
+      html: '<div class="parcel-pin picker-pin"></div>',
+      iconSize: [22, 22],
+      iconAnchor: [11, 19],
+    });
+
+    function setLocation(lat, lng, updateInputs) {
+      if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) return;
+      if (updateInputs) {
+        latitudeInput.value = lat.toFixed(6);
+        longitudeInput.value = lng.toFixed(6);
+      }
+      if (!marker) {
+        marker = window.L.marker([lat, lng], { draggable: true, icon: markerIcon }).addTo(map);
+        marker.on("dragend", () => {
+          const position = marker.getLatLng();
+          setLocation(position.lat, position.lng, true);
+        });
+      } else {
+        marker.setLatLng([lat, lng]);
+      }
+      if (readout) readout.textContent = `Selected point: ${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+    }
+
+    function syncFromInputs() {
+      if (!latitudeInput.value.trim() || !longitudeInput.value.trim()) return;
+      const lat = Number(latitudeInput.value);
+      const lng = Number(longitudeInput.value);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) return;
+      setLocation(lat, lng, false);
+      map.panTo([lat, lng]);
+    }
+
+    map.on("click", (event) => setLocation(event.latlng.lat, event.latlng.lng, true));
+    latitudeInput.addEventListener("change", syncFromInputs);
+    longitudeInput.addEventListener("change", syncFromInputs);
+    document.getElementById("parcel-location-clear")?.addEventListener("click", () => {
+      latitudeInput.value = "";
+      longitudeInput.value = "";
+      if (marker) {
+        map.removeLayer(marker);
+        marker = null;
+      }
+      if (readout) readout.textContent = "No point selected. Coordinates are optional.";
+    });
+
+    if (hasLocation) setLocation(latitude, longitude, false);
+    window.requestAnimationFrame(() => map.invalidateSize());
   }
 
   function initialiseMap() {
@@ -151,6 +224,7 @@
 
     const map = window.L.map(target, { zoomControl: false, scrollWheelZoom: false }).setView([22.9734, 78.6569], 4);
     window.L.control.zoom({ position: "bottomright" }).addTo(map);
+    window.L.control.scale({ imperial: false }).addTo(map);
     const markersLayer = window.L.layerGroup().addTo(map);
     const markers = new Map();
     window.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
@@ -200,7 +274,7 @@
 
       if (emptyNote) emptyNote.hidden = nextPoints.length > 0;
       if (shouldFitMap && bounds.length) {
-        map.fitBounds(bounds, { padding: [30, 30], maxZoom: 9 });
+        map.fitBounds(bounds, { padding: [30, 30], maxZoom: 13 });
       }
     }
 
@@ -259,5 +333,6 @@
   document.addEventListener("DOMContentLoaded", function () {
     initialiseCharts();
     initialiseMap();
+    initialiseParcelLocationPicker();
   });
 })();

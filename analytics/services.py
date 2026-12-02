@@ -6,6 +6,7 @@ from django.utils import timezone
 
 from acquisition.models import AcquisitionCase, Objection
 from compensation.models import CompensationRecord
+from core.permissions import scope_by_geography
 from document_vault.models import VaultDocument
 from parcels.models import LandParcel
 from projects.models import Project
@@ -47,14 +48,22 @@ def risk_category(score):
     return "Critical" if score >= 75 else "High" if score >= 50 else "Moderate" if score >= 30 else "Low"
 
 
-def decision_support_data():
-    cases = AcquisitionCase.objects.select_related("project", "parcel", "landowner").prefetch_related("tasks", "objections", "workflow_stages")
+def decision_support_data(user=None):
+    projects = Project.objects.all()
+    if user is not None:
+        projects = scope_by_geography(user, projects, "state", "district")
+    cases = AcquisitionCase.objects.filter(project__in=projects).select_related(
+        "project", "parcel", "landowner"
+    ).prefetch_related("tasks", "objections", "workflow_stages")
+    tasks = WorkflowTask.objects.filter(project__in=projects)
+    stages = WorkflowStage.objects.filter(acquisition_case__in=cases)
+    compensations = CompensationRecord.objects.filter(acquisition_case__in=cases)
     risks = []
     for case in cases:
         score, factors = risk_for_case(case)
         risks.append({"case": case, "score": score, "category": risk_category(score), "factors": factors})
     risks.sort(key=lambda record: record["score"], reverse=True)
-    bottlenecks = list(WorkflowStage.objects.exclude(status__in=[WorkflowStage.Status.COMPLETED, WorkflowStage.Status.REJECTED]).values("stage_name").annotate(total=Count("id")).order_by("-total")[:5])
+    bottlenecks = list(stages.exclude(status__in=[WorkflowStage.Status.COMPLETED, WorkflowStage.Status.REJECTED]).values("stage_name").annotate(total=Count("id")).order_by("-total")[:5])
     recommendations = []
     if bottlenecks:
         top = bottlenecks[0]
@@ -63,7 +72,7 @@ def decision_support_data():
     high_risk = [item for item in risks if item["score"] >= 50]
     if high_risk:
         recommendations.append({"title": "Escalate high-risk cases", "reason": f"{len(high_risk)} case(s) score 50 or more through explainable rules.", "action": "Review overdue tasks, objections, and missing documents."})
-    pending_comp = CompensationRecord.objects.exclude(payment_status=CompensationRecord.Status.PAID).count()
+    pending_comp = compensations.exclude(payment_status=CompensationRecord.Status.PAID).count()
     if pending_comp:
         recommendations.append({"title": "Review pending compensation", "reason": f"{pending_comp} compensation record(s) are not yet paid.", "action": "Confirm assessment, approval, and payment dependencies."})
-    return {"risks": risks[:12], "bottlenecks": bottlenecks, "recommendations": recommendations, "portfolio": {"projects": Project.objects.count(), "cases": cases.count(), "pending_compensation": pending_comp, "overdue_tasks": WorkflowTask.objects.exclude(status=WorkflowTask.Status.COMPLETED).filter(due_date__lt=timezone.now()).count()}}
+    return {"risks": risks[:12], "bottlenecks": bottlenecks, "recommendations": recommendations, "portfolio": {"projects": projects.count(), "cases": cases.count(), "pending_compensation": pending_comp, "overdue_tasks": tasks.exclude(status=WorkflowTask.Status.COMPLETED).filter(due_date__lt=timezone.now()).count()}}

@@ -33,8 +33,25 @@ class ObjectionForm(forms.ModelForm):
         return data
 
 
+class ObjectionReviewForm(forms.ModelForm):
+    class Meta:
+        model = Objection
+        fields = ("status", "assigned_officer", "resolution")
+        widgets = {"resolution": forms.Textarea(attrs={"rows": 4})}
+
+
 class ApprovalDecisionForm(forms.ModelForm):
     class Meta:
         model = ApprovalRequest
         fields = ("decision", "reason")
         widgets = {"reason": forms.Textarea(attrs={"rows": 3})}
+
+
+class ApprovalRequestForm(forms.ModelForm):
+    class Meta:
+        model = ApprovalRequest
+        fields = ("title", "approver")
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["approver"].required = True

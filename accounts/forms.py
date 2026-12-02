@@ -1,8 +1,31 @@
 from django import forms
 from django.contrib.auth.forms import UserCreationForm
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
 
+from core.permissions import (
+    ROLE_AUDITOR,
+    ROLE_CITIZEN,
+    ROLE_DISTRICT_OFFICER,
+    ROLE_FINANCE_OFFICER,
+    ROLE_NATIONAL_ADMIN,
+    ROLE_STATE_OFFICER,
+    ROLE_SUPER_ADMIN,
+    ROLE_VERIFICATION_OFFICER,
+)
 from .models import UserProfile
+
+
+ROLE_CHOICES = (
+    (ROLE_SUPER_ADMIN, "Super admin"),
+    (ROLE_NATIONAL_ADMIN, "National admin"),
+    (ROLE_STATE_OFFICER, "State officer"),
+    (ROLE_DISTRICT_OFFICER, "District officer"),
+    (ROLE_VERIFICATION_OFFICER, "Land verification officer"),
+    (ROLE_FINANCE_OFFICER, "Finance officer"),
+    (ROLE_AUDITOR, "Auditor"),
+    (ROLE_CITIZEN, "Citizen"),
+)
 
 
 class ProfileForm(forms.ModelForm):
@@ -12,7 +35,7 @@ class ProfileForm(forms.ModelForm):
 
     class Meta:
         model = UserProfile
-        fields = ("phone_number", "assigned_state", "assigned_district", "preferred_notification_channel")
+        fields = ("phone_number", "preferred_notification_channel")
 
     def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -48,7 +71,7 @@ class RegistrationForm(UserCreationForm):
 
 
 class UserManagementForm(forms.ModelForm):
-    roles = forms.MultipleChoiceField(required=False, choices=())
+    roles = forms.MultipleChoiceField(required=False, choices=ROLE_CHOICES)
     assigned_state = forms.CharField(max_length=80, required=False)
     assigned_district = forms.CharField(max_length=80, required=False)
 
@@ -57,9 +80,11 @@ class UserManagementForm(forms.ModelForm):
         fields = ("username", "first_name", "last_name", "email", "is_active")
 
     def __init__(self, *args, **kwargs):
-        from django.contrib.auth.models import Group
         super().__init__(*args, **kwargs)
-        self.fields["roles"].choices = [(group.name, group.name.replace("_", " ").title()) for group in Group.objects.all().order_by("name")]
+        choices = dict(ROLE_CHOICES)
+        for name in Group.objects.order_by("name").values_list("name", flat=True):
+            choices.setdefault(name, name.replace("_", " ").title())
+        self.fields["roles"].choices = sorted(choices.items(), key=lambda choice: choice[1].lower())
         if self.instance.pk:
             self.fields["roles"].initial = self.instance.groups.values_list("name", flat=True)
             profile, _ = UserProfile.objects.get_or_create(user=self.instance)
@@ -67,10 +92,13 @@ class UserManagementForm(forms.ModelForm):
             self.fields["assigned_district"].initial = profile.assigned_district
 
     def save(self, commit=True):
-        from django.contrib.auth.models import Group
         user = super().save(commit=commit)
         if commit:
-            user.groups.set(Group.objects.filter(name__in=self.cleaned_data["roles"]))
+            groups = [
+                Group.objects.get_or_create(name=role)[0]
+                for role in self.cleaned_data["roles"]
+            ]
+            user.groups.set(groups)
             profile, _ = UserProfile.objects.get_or_create(user=user)
             profile.assigned_state = self.cleaned_data["assigned_state"]
             profile.assigned_district = self.cleaned_data["assigned_district"]

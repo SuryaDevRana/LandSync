@@ -10,13 +10,13 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-  <link rel="stylesheet" href="{% static 'css/landsync.css' %}?v=20261126-1">
+  <link rel="stylesheet" href="{% static 'css/landsync.css' %}?v=20261202-1">
   <script>
     tailwind = { config: { darkMode: 'class', theme: { extend: { fontFamily: { sans: ['Manrope', 'sans-serif'] }, colors: { ink: '#0B1220', mint: '#20D3B0', sky: '#60A5FA' } } } } };
   </script>
   <script src="https://cdn.tailwindcss.com?plugins=forms"></script>
   <script defer src="https://unpkg.com/htmx.org@1.9.12"></script>
-  <script defer src="{% static 'js/landsync.js' %}?v=20261126-1"></script>
+  <script defer src="{% static 'js/landsync.js' %}?v=20261202-1"></script>
   <script defer src="https://unpkg.com/alpinejs@3.14.1/dist/cdn.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
   <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
@@ -44,7 +44,9 @@
         <p class="nav-section-label mt-7">Operations</p>
         <a class="nav-link{% if request.resolver_match.namespace == 'workflows' %} nav-link-active{% endif %}" {% if request.resolver_match.namespace == 'workflows' %}aria-current="page"{% endif %} href="{% url 'workflows:my_work' %}"><span class="nav-icon">{% include 'components/icon.html' with icon='workflow' %}</span><span>My Work</span></a>
         <a class="nav-link{% if request.resolver_match.namespace == 'compensation' %} nav-link-active{% endif %}" {% if request.resolver_match.namespace == 'compensation' %}aria-current="page"{% endif %} href="{% url 'compensation:list' %}"><span class="nav-icon">{% include 'components/icon.html' with icon='wallet' %}</span><span>Compensation</span></a>
-        <a class="nav-link{% if request.resolver_match.namespace == 'acquisition' %} nav-link-active{% endif %}" {% if request.resolver_match.namespace == 'acquisition' %}aria-current="page"{% endif %} href="{% url 'acquisition:approvals' %}"><span class="nav-icon">{% include 'components/icon.html' with icon='stamp' %}</span><span>Approvals</span></a>
+        <a class="nav-link{% if request.resolver_match.namespace == 'acquisition' and request.resolver_match.url_name == 'approvals' or request.resolver_match.namespace == 'acquisition' and request.resolver_match.url_name == 'approval_decide' or request.resolver_match.namespace == 'acquisition' and request.resolver_match.url_name == 'approval_create' %} nav-link-active{% endif %}" {% if request.resolver_match.namespace == 'acquisition' and request.resolver_match.url_name == 'approvals' or request.resolver_match.namespace == 'acquisition' and request.resolver_match.url_name == 'approval_decide' or request.resolver_match.namespace == 'acquisition' and request.resolver_match.url_name == 'approval_create' %}aria-current="page"{% endif %} href="{% url 'acquisition:approvals' %}"><span class="nav-icon">{% include 'components/icon.html' with icon='stamp' %}</span><span>Approvals</span></a>
+        <a class="nav-link{% if request.resolver_match.namespace == 'acquisition' and request.resolver_match.url_name == 'objections' or request.resolver_match.namespace == 'acquisition' and request.resolver_match.url_name == 'objection_review' or request.resolver_match.namespace == 'acquisition' and request.resolver_match.url_name == 'objection_create' %} nav-link-active{% endif %}" {% if request.resolver_match.namespace == 'acquisition' and request.resolver_match.url_name == 'objections' or request.resolver_match.namespace == 'acquisition' and request.resolver_match.url_name == 'objection_review' or request.resolver_match.namespace == 'acquisition' and request.resolver_match.url_name == 'objection_create' %}aria-current="page"{% endif %} href="{% url 'acquisition:objections' %}"><span class="nav-icon">{% include 'components/icon.html' with icon='message-square' %}</span><span>Objections</span></a>
+        <a class="nav-link{% if request.resolver_match.namespace == 'document_vault' %} nav-link-active{% endif %}" {% if request.resolver_match.namespace == 'document_vault' %}aria-current="page"{% endif %} href="{% url 'document_vault:list' %}"><span class="nav-icon">{% include 'components/icon.html' with icon='file' %}</span><span>Document Vault</span></a>
         <a class="nav-link{% if request.resolver_match.namespace == 'notifications' %} nav-link-active{% endif %}" {% if request.resolver_match.namespace == 'notifications' %}aria-current="page"{% endif %} href="{% url 'notifications:center' %}"><span class="nav-icon">{% include 'components/icon.html' with icon='bell' %}</span><span>Alert Center</span></a>
 
         <p class="nav-section-label mt-7">Intelligence</p>
@@ -52,10 +54,10 @@
         <a class="nav-link" href="{% url 'analytics:decision_support' %}#reports"><span class="nav-icon">{% include 'components/icon.html' with icon='chart' %}</span><span>Analytics &amp; Reports</span></a>
         <a class="nav-link{% if request.resolver_match.namespace == 'audit' %} nav-link-active{% endif %}" {% if request.resolver_match.namespace == 'audit' %}aria-current="page"{% endif %} href="{% url 'audit:list' %}"><span class="nav-icon">{% include 'components/icon.html' with icon='audit' %}</span><span>Audit Trail</span></a>
 
+        {% if can_manage_users %}
         <p class="nav-section-label mt-7">Administration</p>
-        <a class="nav-link{% if request.resolver_match.namespace == 'accounts' and request.resolver_match.url_name == 'user_list' %} nav-link-active{% endif %}" {% if request.resolver_match.namespace == 'accounts' and request.resolver_match.url_name == 'user_list' %}aria-current="page"{% endif %} href="{% url 'accounts:user_list' %}"><span class="nav-icon">{% include 'components/icon.html' with icon='users' %}</span><span>User Management</span></a>
-        <a class="nav-link{% if request.resolver_match.namespace == 'accounts' and request.resolver_match.url_name == 'user_edit' %} nav-link-active{% endif %}" {% if request.resolver_match.namespace == 'accounts' and request.resolver_match.url_name == 'user_edit' %}aria-current="page"{% endif %} href="{% url 'accounts:user_list' %}"><span class="nav-icon">{% include 'components/icon.html' with icon='shield-check' %}</span><span>Roles &amp; Permissions</span></a>
-        <a class="nav-link{% if request.resolver_match.namespace == 'accounts' and request.resolver_match.url_name == 'profile' %} nav-link-active{% endif %}" {% if request.resolver_match.namespace == 'accounts' and request.resolver_match.url_name == 'profile' %}aria-current="page"{% endif %} href="{% url 'accounts:profile' %}"><span class="nav-icon">{% include 'components/icon.html' with icon='settings' %}</span><span>System Settings</span></a>
+        <a class="nav-link{% if request.resolver_match.namespace == 'accounts' and request.resolver_match.url_name == 'user_list' or request.resolver_match.namespace == 'accounts' and request.resolver_match.url_name == 'user_edit' %} nav-link-active{% endif %}" {% if request.resolver_match.namespace == 'accounts' and request.resolver_match.url_name == 'user_list' or request.resolver_match.namespace == 'accounts' and request.resolver_match.url_name == 'user_edit' %}aria-current="page"{% endif %} href="{% url 'accounts:user_list' %}"><span class="nav-icon">{% include 'components/icon.html' with icon='users' %}</span><span>Users &amp; Roles</span></a>
+        {% endif %}
       </nav>
       <div class="sidebar-foundation mx-4 mb-4 rounded-2xl p-4">
         <div class="sidebar-foundation-title flex items-center gap-2"><span class="status-dot"></span> PLATFORM FOUNDATION</div>
